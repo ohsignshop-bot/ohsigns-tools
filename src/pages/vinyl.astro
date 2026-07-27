@@ -1,0 +1,7 @@
+---
+import ToolLayout from "../layouts/ToolLayout.astro";
+import VinylEstimator from "../components/tools/VinylEstimator";
+---
+<ToolLayout title="Vinyl Estimator" description="Linear feet of vinyl needed for a batch of pieces on your roll width, with waste factor and material cost per piece.">
+  <VinylEstimator client:load />
+</ToolLayout>

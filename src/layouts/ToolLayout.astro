@@ -1,0 +1,58 @@
+---
+import "../styles/global.css";
+interface Props {
+  title: string;
+  description: string;
+}
+const { title, description } = Astro.props;
+const tools = [
+  { href: "/", label: "All tools" },
+];
+---
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>{title} · Oh! Tools</title>
+  <meta name="description" content={description} />
+  <meta property="og:title" content={`${title} · Oh! Tools`} />
+  <meta property="og:description" content={description} />
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+  <link rel="manifest" href="/site.webmanifest" />
+  <meta name="theme-color" content="#1a1a1a" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Space+Mono:ital,wght@0,400;0,700;1,400&display=swap" rel="stylesheet" />
+</head>
+<body class="flex min-h-dvh flex-col">
+  <nav class="flex items-center justify-between gap-3 bg-ink px-4 py-3 text-white">
+    <a href="/" class="flex items-center gap-2 font-bold uppercase tracking-widest no-underline text-white">
+      <span class="flex gap-0.5">
+        <span class="h-3 w-3 bg-cyanb"></span>
+        <span class="h-3 w-3 bg-magentab"></span>
+        <span class="h-3 w-3 bg-yellowb"></span>
+      </span>
+      Oh! Tools
+    </a>
+    <div class="flex items-center gap-4 text-xs">
+      <a href="/" class="text-white underline decoration-cyanb decoration-2 underline-offset-4">all tools</a>
+      <a href="https://ohsigns.shop" class="text-white underline decoration-magentab decoration-2 underline-offset-4">ohsigns.shop</a>
+    </div>
+  </nav>
+
+  <header class="px-4 pt-6 text-center">
+    <h1 class="inline-block border-b-3 border-ink pb-1 text-lg font-bold uppercase tracking-widest">{title}</h1>
+    <p class="mx-auto mt-2 max-w-md text-xs">{description}</p>
+  </header>
+
+  <main class="flex flex-1 flex-col items-center gap-5 px-4 py-6">
+    <slot />
+  </main>
+
+  <footer class="bg-ink px-4 py-4 text-center text-xs text-white">
+    a free tool by <a href="https://ohsigns.shop" class="text-yellowb underline">Oh! Signs</a> · Winston-Salem, NC ·
+    <span class="opacity-70">measure twice, cut once</span>
+  </footer>
+</body>
+</html>

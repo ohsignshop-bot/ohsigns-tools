@@ -1,0 +1,7 @@
+---
+import ToolLayout from "../layouts/ToolLayout.astro";
+import DpiChecker from "../components/tools/DpiChecker";
+---
+<ToolLayout title="Effective DPI" description="Check whether an image file has enough pixels for the print size you need, with viewing-distance verdicts per product type.">
+  <DpiChecker client:load />
+</ToolLayout>

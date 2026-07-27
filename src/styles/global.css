@@ -1,0 +1,17 @@
+@import "tailwindcss";
+
+@theme {
+  --color-ink: #1a1a1a;
+  --color-paper: #f2f0eb;
+  --color-cyanb: #00aeef;
+  --color-magentab: #ec4899;
+  --color-yellowb: #ffe014;
+  --color-greensoft: #b6f2c5;
+  --font-tool: "Space Mono", "Courier New", monospace;
+}
+
+body {
+  font-family: var(--font-tool);
+  background: var(--color-paper);
+  color: var(--color-ink);
+}

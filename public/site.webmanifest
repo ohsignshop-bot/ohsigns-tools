@@ -1,0 +1,17 @@
+{
+  "name": "Oh! Tools",
+  "short_name": "Oh! Tools",
+  "description": "Free sign shop utilities by Oh! Signs",
+  "start_url": "/",
+  "display": "standalone",
+  "theme_color": "#1a1a1a",
+  "background_color": "#f2f0eb",
+  "icons": [
+    {
+      "src": "/favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

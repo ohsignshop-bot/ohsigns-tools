@@ -1,0 +1,7 @@
+---
+import ToolLayout from "../layouts/ToolLayout.astro";
+import QrGenerator from "../components/tools/QrGenerator";
+---
+<ToolLayout title="QR Generator" description="Generate print-ready QR codes sized in real inches. Download as SVG for cutting or 600-dpi PNG for print.">
+  <QrGenerator client:load />
+</ToolLayout>

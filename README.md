@@ -1,0 +1,33 @@
+# Oh! Tools — tools.ohsigns.shop
+
+Eight browser-based calculators for the shop. Astro 5 + React 19 + Tailwind v4.
+No backend, no accounts — everything runs client-side.
+
+## Run locally
+```
+npm install
+npm run dev        # http://localhost:4321
+```
+
+## Deploy to Cloudflare Pages
+1. Push this folder to a Git repo (its own repo, or a subfolder of an existing one).
+2. Cloudflare dashboard → Workers & Pages → Create → Pages → connect the repo.
+   - Build command: `npm run build`
+   - Output directory: `dist`
+   - (If in a subfolder, set the root directory accordingly.)
+3. Custom domain: add `tools.ohsigns.shop`. Since ohsigns.shop's DNS is already
+   on Cloudflare, it creates the CNAME + certificate automatically.
+
+## Structure
+- `src/pages/*.astro` — one page per tool + index (each is a real, indexable URL)
+- `src/components/tools/*.tsx` — the tools as React islands (`client:load`)
+- `src/components/ui/` — shared primitives (Panel, Stat, NumField, SegmentedPicker…)
+- `src/lib/` — shared math/format/storage helpers
+- `src/styles/global.css` — Tailwind v4 theme tokens (ink/paper/CMYK)
+
+## Notes
+- Tint estimator stores "garage" measurements in localStorage (per browser),
+  with JSON export/import for backup.
+- QR generation uses the `qrcode-generator` npm package (no CDN).
+- Vehicle model autocomplete uses the free NHTSA vPIC API; degrades to free
+  text when offline.

@@ -1,0 +1,7 @@
+---
+import ToolLayout from "../layouts/ToolLayout.astro";
+import ImpositionCalculator from "../components/tools/ImpositionCalculator";
+---
+<ToolLayout title="Sheet Imposition" description="How many stickers fit on a sheet — with bleed, spacing, margins, and automatic rotation. Sheets needed for any quantity.">
+  <ImpositionCalculator client:load />
+</ToolLayout>
