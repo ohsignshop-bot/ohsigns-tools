@@ -1,6 +1,6 @@
 # Oh! Tools — tools.ohsigns.shop
 
-Eight browser-based calculators for the shop. Astro 5 + React 19 + Tailwind v4.
+Browser-based calculators and tools for the shop. Astro 5 + React 19 + Tailwind v4.
 No backend, no accounts — everything runs client-side.
 
 ## Run locally
@@ -28,6 +28,12 @@ npm run dev        # http://localhost:4321
 ## Notes
 - Tint estimator stores "garage" measurements in localStorage (per browser),
   with JSON export/import for backup.
+- Handwriting Font (`/handwriting-font`): prints a 2-page template with corner marks,
+  reads scans/photos in the browser (corner marks → homography → per-box crop), traces
+  each box to Bézier outlines, then offers a glyph editor, spacing and kerning. Exports
+  OTF (opentype.js), TTF and WOFF2 (fonteditor-core; `public/handfont/woff2.wasm` is a
+  copy of its encoder). Kerning is written as both GPOS and kern tables. Work saves in
+  localStorage; scanned boxes in IndexedDB.
 - QR generation uses the `qrcode-generator` npm package (no CDN).
 - Vehicle model autocomplete uses the free NHTSA vPIC API; degrades to free
   text when offline.
