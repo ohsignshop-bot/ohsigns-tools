@@ -236,7 +236,7 @@ export default function GlyphEditor({ project, setProject, cells, current, setCu
             const g = project.glyphs[ch];
             return (
               <button key={ch} type="button" onClick={() => setCurrent(ch)} aria-label={`Glyph ${ch}`} aria-current={ch === current}
-                className={`flex flex-col items-center bg-white p-0.5 cursor-pointer ${ch === current ? "bg-ink text-white" : ""} ${g?.status === "check" ? "border-2 border-magentab" : "border border-ink/40"}`}>
+                className={`flex flex-col items-center p-0.5 cursor-pointer ${ch === current ? "bg-ink text-white" : "bg-white"} ${g?.status === "check" ? "border-2 border-magentab" : "border border-ink/40"}`}>
                 <span className="self-start text-[0.6rem] leading-none">{ch}</span>
                 {g?.contours.length ? <GlyphThumb glyph={g} size={34} /> : <span className="h-[34px]" />}
               </button>
