@@ -1,0 +1,7 @@
+---
+import ToolLayout from "../layouts/ToolLayout.astro";
+import HandFont from "../components/tools/handfont/HandFont";
+---
+<ToolLayout title="Handwriting Font" description="Print a template, fill it in by hand, scan it, then edit every letter and its spacing. Exports OTF, TTF and WOFF2. Runs in your browser.">
+  <HandFont client:only="react" />
+</ToolLayout>
