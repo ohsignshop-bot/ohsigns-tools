@@ -32,7 +32,8 @@ export type RenderContext = {
   transparent: boolean;
 };
 
-export type Uniform = number | boolean | [number, number] | [number, number, number];
+/** A Float32Array is sent as an array of vec4 (4 floats per entry). */
+export type Uniform = number | boolean | [number, number] | [number, number, number] | Float32Array;
 
 export type SnippetOptions = {
   /** What goes inside url(...): a data: URI or a path on his site. */
@@ -53,6 +54,8 @@ export type RGBA = { width: number; height: number; data: Uint8ClampedArray };
 
 /** Extra images an effect's snippet needs, made from the source image in the browser. */
 export type SnippetImages = {
+  /** What to call them in the export panel, plural (default "plate images"). */
+  noun?: string;
   /** Which images these params use, and the file-name suffix for each. */
   names(p: Params): { key: string; suffix: string }[];
   /** Changes when the images need remaking. */
