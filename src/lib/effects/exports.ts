@@ -182,7 +182,8 @@ export async function makeSnippetImages(spec: SnippetImages, image: SourceImage,
   const made = spec.make(ctx.getImageData(0, 0, w, h), params);
   const urls: Record<string, string> = {}, blobs: Record<string, Blob> = {};
   for (const [key, m] of Object.entries(made)) {
-    ctx.clearRect(0, 0, w, h);
+    // Images can be a different size from the source (e.g. a glow that reaches past it).
+    c.width = m.width; c.height = m.height; // also clears the canvas
     const id = ctx.createImageData(m.width, m.height);
     id.data.set(m.data);
     ctx.putImageData(id, 0, 0);
