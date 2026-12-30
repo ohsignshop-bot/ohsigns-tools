@@ -209,7 +209,7 @@ export default function Effects() {
           )}
           {view === "css" && (
             <div className="border-t-3 border-ink px-3 py-2 text-[0.7rem]">
-              {effect.id === "marker"
+              {(effect.id === "marker" || effect.id === "halftone")
                 ? "This is the paste-in snippet running on its own: an inline SVG that animates with no scripts. It moves the same way as the preview."
                 : effect.id === "crt"
                 ? "This is the paste-in snippet running on its own, CSS only. It looks close to the preview, but browsers draw the tiny dots a little differently."
