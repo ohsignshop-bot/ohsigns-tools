@@ -1,6 +1,6 @@
 import { GIFEncoder, quantize, applyPalette } from "gifenc";
 import { EffectRenderer } from "./renderer";
-import type { EffectDef, Params } from "./types";
+import type { EffectDef, Params, SnippetImages } from "./types";
 
 export type SourceImage = {
   /** Decoded image for WebGL. */
@@ -52,9 +52,13 @@ export async function exportPng(job: Job, designWidth: number, scale: number, ti
   } finally { r.dispose(); }
 }
 
+/**
+ * Looping GIF. With `transparent`, see-through areas stay see-through: GIF only has
+ * on/off transparency, so pixels under half opaque become clear and the rest solid.
+ */
 export async function exportGif(
   job: Job, designWidth: number, outWidth: number, fps: number,
-  onProgress: (f: number) => void, signal?: AbortSignal,
+  onProgress: (f: number) => void, signal?: AbortSignal, transparent = false,
 ) {
   const { w, h, scale } = sizeFor(job.image, designWidth, outWidth);
   const r = makeRenderer(job, w, h);
@@ -64,7 +68,7 @@ export async function exportGif(
   const loop = job.effect.loopSeconds(job.params);
   const frames = Math.max(1, Math.round(loop * fps));
   const grab = (i: number) => {
-    r.render(job.params, { time: (i / frames) * loop, scale });
+    r.render(job.params, { time: (i / frames) * loop, scale, transparent });
     ctx.clearRect(0, 0, w, h);
     ctx.drawImage(r.canvas, 0, 0);
     return ctx.getImageData(0, 0, w, h).data;
@@ -79,16 +83,23 @@ export async function exportGif(
     for (let s = 0; s < samples; s++) {
       const d = grab(Math.floor((s * frames) / samples));
       for (let p = 0; p < w * h; p += step) {
+        if (transparent && d[p * 4 + 3] < 128) continue;
         pool[o++] = d[p * 4]; pool[o++] = d[p * 4 + 1]; pool[o++] = d[p * 4 + 2]; pool[o++] = 255;
       }
     }
-    const palette = quantize(pool.subarray(0, o), 256);
+    // With transparency, the last palette entry is kept for "clear".
+    const colors = o > 0 ? quantize(pool.subarray(0, o), transparent ? 255 : 256) : [[0, 0, 0]];
+    const tIdx = colors.length;
+    const palette = transparent ? [...colors, [0, 0, 0]] : colors;
+    const clear = transparent ? { transparent: true, transparentIndex: tIdx } : {};
     const gif = GIFEncoder();
     const delay = Math.round(1000 / fps);
     for (let i = 0; i < frames; i++) {
       if (signal?.aborted) throw new DOMException("Stopped", "AbortError");
-      const idx = applyPalette(grab(i), palette);
-      gif.writeFrame(idx, w, h, i === 0 ? { palette, delay, repeat: 0 } : { delay });
+      const px = grab(i);
+      const idx = applyPalette(px, colors);
+      if (transparent) for (let p = 0; p < w * h; p++) if (px[p * 4 + 3] < 128) idx[p] = tIdx;
+      gif.writeFrame(idx, w, h, i === 0 ? { palette, delay, repeat: 0, ...clear } : { delay, ...clear });
       onProgress((i + 1) / frames);
       if (i % 2 === 0) await tick();
     }
@@ -109,17 +120,22 @@ export function videoFormats(): VideoFormat[] {
   return out;
 }
 
-/** Records the loop in real time (the browser's video encoder only works live). */
+/**
+ * Records the loop in real time (the browser's video encoder only works live).
+ * `transparent` keeps see-through areas, which only WebM (VP8/VP9) can carry, and
+ * only Chrome and Edge record it; other browsers fill it in.
+ */
 export async function exportVideo(
   job: Job, designWidth: number, outWidth: number, fmt: VideoFormat, loops: number,
-  onProgress: (f: number) => void, signal?: AbortSignal,
+  onProgress: (f: number) => void, signal?: AbortSignal, transparent = false,
 ) {
+  const clear = transparent && fmt.ext === "webm";
   const { w, h, scale } = sizeFor(job.image, designWidth, outWidth, true);
   const r = makeRenderer(job, w, h, true);
   const loop = job.effect.loopSeconds(job.params);
   const total = loop * loops;
   try {
-    r.render(job.params, { time: 0, scale });
+    r.render(job.params, { time: 0, scale, transparent: clear });
     const stream = r.canvas.captureStream(30);
     const rec = new MediaRecorder(stream, { mimeType: fmt.mime, videoBitsPerSecond: 8_000_000 });
     const chunks: Blob[] = [];
@@ -131,7 +147,7 @@ export async function exportVideo(
       const frame = () => {
         if (signal?.aborted) { rec.stop(); rej(new DOMException("Stopped", "AbortError")); return; }
         const t = (performance.now() - t0) / 1000;
-        r.render(job.params, { time: Math.min(t, total), scale });
+        r.render(job.params, { time: Math.min(t, total), scale, transparent: clear });
         onProgress(Math.min(1, t / total));
         if (t >= total) { rec.stop(); res(); } else requestAnimationFrame(frame);
       };
@@ -144,6 +160,45 @@ export async function exportVideo(
     r.canvas.remove();
     r.dispose();
   }
+}
+
+export type MadeImages = {
+  /** data: URIs by key, for the embedded snippet and the preview. */
+  urls: Record<string, string>;
+  /** PNG files by key, for "Download plate images". */
+  blobs: Record<string, Blob>;
+};
+
+const SNIPPET_MAX_SIDE = 1600;
+
+/** Makes an effect's extra snippet images (e.g. ink plates) from the source image. */
+export async function makeSnippetImages(spec: SnippetImages, image: SourceImage, params: Params): Promise<MadeImages> {
+  const s = Math.min(1, SNIPPET_MAX_SIDE / Math.max(image.width, image.height));
+  const w = Math.max(1, Math.round(image.width * s)), h = Math.max(1, Math.round(image.height * s));
+  const c = document.createElement("canvas");
+  c.width = w; c.height = h;
+  const ctx = c.getContext("2d", { willReadFrequently: true })!;
+  ctx.drawImage(image.bitmap, 0, 0, w, h);
+  const made = spec.make(ctx.getImageData(0, 0, w, h), params);
+  const urls: Record<string, string> = {}, blobs: Record<string, Blob> = {};
+  for (const [key, m] of Object.entries(made)) {
+    ctx.clearRect(0, 0, w, h);
+    const id = ctx.createImageData(m.width, m.height);
+    id.data.set(m.data);
+    ctx.putImageData(id, 0, 0);
+    blobs[key] = await canvasBlob(c);
+    urls[key] = await blobDataUrl(blobs[key]);
+  }
+  return { urls, blobs };
+}
+
+function blobDataUrl(b: Blob): Promise<string> {
+  return new Promise((res, rej) => {
+    const fr = new FileReader();
+    fr.onload = () => res(String(fr.result));
+    fr.onerror = () => rej(new Error("Couldn't read the plate image."));
+    fr.readAsDataURL(b);
+  });
 }
 
 /** A whole page around the snippet, for the "download .html" button and the live preview. */

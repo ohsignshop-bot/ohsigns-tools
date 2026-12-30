@@ -1,9 +1,10 @@
 import type { EffectDef, Params } from "./types";
 import { crt } from "./crt";
+import { offRegister } from "./offregister";
 
 // Add new effects here. Each one brings its own controls, shader and snippet
 // writer, and the tool picks them up with no other changes.
-export const EFFECTS: EffectDef[] = [crt];
+export const EFFECTS: EffectDef[] = [crt, offRegister];
 
 export function getEffect(id: string): EffectDef {
   return EFFECTS.find((e) => e.id === id) ?? EFFECTS[0];
