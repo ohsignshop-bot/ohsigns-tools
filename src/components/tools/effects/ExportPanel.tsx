@@ -1,11 +1,12 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Panel, SectionLabel, Note, WarnBox } from "../../ui/Panel";
+import { SectionLabel, Note, WarnBox } from "../../ui/Panel";
 import { ActionButton } from "../../ui/ActionButton";
 import { SegmentedPicker } from "../../ui/SegmentedPicker";
 import { exportGif, exportPng, exportVideo, snippetPage, download, slug, videoFormats, type Job, type MadeImages, type SourceImage, type VideoFormat } from "../../../lib/effects/exports";
 import type { EffectDef, Params } from "../../../lib/effects/types";
 
 type Busy = { kind: "png" | "gif" | "video"; progress: number } | null;
+type Format = "png" | "video" | "gif" | "css";
 
 /** "/images/logo.png" → "/images/logo-cyan.png". */
 function siblingPath(path: string, suffix: string) {
@@ -29,17 +30,33 @@ export function ExportPanel({ snippet: snip, noSnippetWhy, job, loopS, baseName,
   classDefault: string;
   image: SourceImage | null; designWidth: number; getTime: () => number;
 }) {
+  const [format, setFormat] = useState<Format>("png");
+  const formats: { value: Format; label: string; sub: string }[] = [
+    { value: "png", label: "PNG", sub: "This frame" },
+    { value: "video", label: "Video", sub: "MP4 or WebM loop" },
+    { value: "gif", label: "GIF", sub: "Loop, for stories" },
+    { value: "css", label: "CSS", sub: snip ? "Paste-in snippet" : "One layer only" },
+  ];
   return (
-    <Panel>
-      {snip ? <SnippetSection snip={snip} classDefault={classDefault} image={image} designWidth={designWidth} base={baseName} />
-        : (
-          <>
-            <SectionLabel first>HTML / CSS snippet</SectionLabel>
-            <Note>{noSnippetWhy}</Note>
-          </>
-        )}
-      <MediaSection job={job} loopS={loopS} base={baseName} image={image} designWidth={designWidth} getTime={getTime} />
-    </Panel>
+    <div className="flex flex-col gap-4">
+      <SectionLabel first>What do you want to save?</SectionLabel>
+      <div role="group" aria-label="Export format" className="grid grid-cols-4 gap-2 lg:grid-cols-2">
+        {formats.map((f) => {
+          const on = f.value === format;
+          return (
+            <button key={f.value} type="button" aria-pressed={on} onClick={() => setFormat(f.value)}
+              className={`flex min-h-12 cursor-pointer flex-col items-start justify-center gap-0.5 px-2.5 py-1.5 text-left [touch-action:manipulation] lg:min-h-16 ${on ? "border-3 border-ink bg-yellowb shadow-[3px_3px_0_var(--color-ink)]" : f.value === "css" && !snip ? "border-2 border-dashed border-ink bg-paper" : "border-2 border-ink bg-white"}`}>
+              <span className="text-xs font-bold uppercase tracking-wider">{f.label}</span>
+              <span className="hidden text-[0.7rem] lg:block">{f.sub}</span>
+            </button>
+          );
+        })}
+      </div>
+      {format === "css" && (snip
+        ? <SnippetSection snip={snip} classDefault={classDefault} image={image} designWidth={designWidth} base={baseName} />
+        : <Note>{noSnippetWhy}</Note>)}
+      <MediaSection show={format} job={job} loopS={loopS} base={baseName} image={image} designWidth={designWidth} getTime={getTime} />
+    </div>
   );
 }
 
@@ -139,7 +156,9 @@ function SnippetSection({ snip, classDefault, image, designWidth, base }: {
   );
 }
 
-function MediaSection({ job, loopS, base, image, designWidth, getTime }: {
+function MediaSection({ show, job, loopS, base, image, designWidth, getTime }: {
+  /** Which format's settings to show. The section stays mounted so a recording keeps going. */
+  show: Format;
   job: Job | null; loopS: number; base: string; image: SourceImage | null; designWidth: number; getTime: () => number;
 }) {
   const [pngScale, setPngScale] = useState<"1" | "2" | "3">("2");
@@ -184,6 +203,7 @@ function MediaSection({ job, loopS, base, image, designWidth, getTime }: {
 
   return (
     <>
+      {show === "png" && (<>
       <SectionLabel>PNG (current frame)</SectionLabel>
       <div className="flex flex-wrap items-center gap-3">
         <SegmentedPicker ariaLabel="PNG size" value={pngScale} onChange={setPngScale}
@@ -197,7 +217,9 @@ function MediaSection({ job, loopS, base, image, designWidth, getTime }: {
       <ActionButton onClick={() => job && run("png", () => exportPng(job, designWidth, Number(pngScale), getTime(), pngClear), `${base}.png`)}>
         {busy?.kind === "png" ? "Making PNG…" : "Download PNG"}
       </ActionButton>
+      </>)}
 
+      {show === "video" && (<>
       <SectionLabel>Looping video</SectionLabel>
       {formats.length === 0 ? (
         <Note>This browser can't record video. Try Chrome, Edge, Firefox or Safari.</Note>
@@ -235,7 +257,9 @@ function MediaSection({ job, loopS, base, image, designWidth, getTime }: {
           </ActionButton>
         </>
       )}
+      </>)}
 
+      {show === "gif" && (<>
       <SectionLabel>GIF</SectionLabel>
       <div className="flex flex-wrap items-end gap-3">
         <div className="flex w-28 flex-col gap-1">
@@ -258,7 +282,9 @@ function MediaSection({ job, loopS, base, image, designWidth, getTime }: {
       <ActionButton onClick={() => job && run("gif", (s) => exportGif(job, designWidth, Math.max(64, parseInt(gifW, 10) || 600), Number(gifFps), progress, s, gifClear), `${base}.gif`)}>
         {busy?.kind === "gif" ? `Making GIF… ${Math.round(busy.progress * 100)}%` : "Make GIF"}
       </ActionButton>
+      </>)}
 
+      {busy && busy.kind !== "png" && show !== busy.kind && <Note>{busy.kind === "gif" ? "Making the GIF" : "Recording the video"}… {Math.round(busy.progress * 100)}%</Note>}
       {busy && busy.kind !== "png" && <ActionButton small onClick={() => abortRef.current?.abort()}>Stop</ActionButton>}
       {err && <WarnBox>{err}</WarnBox>}
       {!image && <Note>Exports turn on once an image has loaded.</Note>}

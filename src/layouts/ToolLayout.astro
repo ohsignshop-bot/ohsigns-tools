@@ -3,8 +3,11 @@ import "../styles/global.css";
 interface Props {
   title: string;
   description: string;
+  /** "app": fills the window with no page header or footer, so the tool can keep its own panels in view. */
+  layout?: "page" | "app";
 }
-const { title, description } = Astro.props;
+const { title, description, layout = "page" } = Astro.props;
+const app = layout === "app";
 const tools = [
   { href: "/", label: "All tools" },
 ];
@@ -25,15 +28,15 @@ const tools = [
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Space+Mono:ital,wght@0,400;0,700;1,400&display=swap" rel="stylesheet" />
 </head>
-<body class="flex min-h-dvh flex-col">
-  <nav class="flex items-center justify-between gap-3 bg-ink px-4 py-3 text-white">
+<body class={app ? "flex h-dvh flex-col overflow-hidden" : "flex min-h-dvh flex-col"}>
+  <nav class={`flex shrink-0 items-center justify-between gap-3 bg-ink px-4 text-white ${app ? "py-2.5" : "py-3"}`}>
     <a href="/" class="flex items-center gap-2 font-bold uppercase tracking-widest no-underline text-white">
       <span class="flex gap-0.5">
         <span class="h-3 w-3 bg-cyanb"></span>
         <span class="h-3 w-3 bg-magentab"></span>
         <span class="h-3 w-3 bg-yellowb"></span>
       </span>
-      Oh! Tools
+      Oh! Tools{app && <span class="font-normal normal-case tracking-normal opacity-80 lg:hidden">&nbsp;/ {title}</span>}
     </a>
     <div class="flex items-center gap-4 text-xs">
       <a href="/" class="text-white underline decoration-cyanb decoration-2 underline-offset-4">all tools</a>
@@ -41,18 +44,28 @@ const tools = [
     </div>
   </nav>
 
-  <header class="px-4 pt-6 text-center">
-    <h1 class="inline-block border-b-3 border-ink pb-1 text-lg font-bold uppercase tracking-widest">{title}</h1>
-    <p class="mx-auto mt-2 max-w-md text-xs">{description}</p>
-  </header>
+  {app ? (
+    <main class="flex min-h-0 flex-1 flex-col">
+      <h1 class="sr-only">{title}</h1>
+      <p class="sr-only">{description}</p>
+      <slot />
+    </main>
+  ) : (
+    <>
+      <header class="px-4 pt-6 text-center">
+        <h1 class="inline-block border-b-3 border-ink pb-1 text-lg font-bold uppercase tracking-widest">{title}</h1>
+        <p class="mx-auto mt-2 max-w-md text-xs">{description}</p>
+      </header>
 
-  <main class="flex flex-1 flex-col items-center gap-5 px-4 py-6">
-    <slot />
-  </main>
+      <main class="flex flex-1 flex-col items-center gap-5 px-4 py-6">
+        <slot />
+      </main>
 
-  <footer class="bg-ink px-4 py-4 text-center text-xs text-white">
-    a free tool by <a href="https://ohsigns.shop" class="text-yellowb underline">Oh! Signs</a> · Winston-Salem, NC ·
-    <span class="opacity-70">measure twice, cut once</span>
-  </footer>
+      <footer class="bg-ink px-4 py-4 text-center text-xs text-white">
+        a free tool by <a href="https://ohsigns.shop" class="text-yellowb underline">Oh! Signs</a> · Winston-Salem, NC ·
+        <span class="opacity-70">measure twice, cut once</span>
+      </footer>
+    </>
+  )}
 </body>
 </html>
