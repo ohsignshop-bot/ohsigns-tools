@@ -662,7 +662,9 @@ export const neon: EffectDef = {
 }
 .${c} > i {
   position: absolute;
-  background: center / 100% 100% no-repeat;
+  background-position: center;
+  background-size: 100% 100%;
+  background-repeat: no-repeat;
 }
 .${c}__glow {
   left: ${pc(bx - ext, W)};
