@@ -6,7 +6,8 @@
 export type ParamValue = number | boolean | string;
 export type Params = Record<string, ParamValue>;
 
-// showIf: "key" shows the control when that toggle is on; "key=value" when a select has that value.
+// showIf: "key" shows the control when that toggle is on; "key=value" when a select has that
+// value; "key!=value" when it doesn't.
 export type Control =
   | { kind: "section"; label: string }
   | { kind: "slider"; key: string; label: string; min: number; max: number; step: number; unit?: string; showIf?: string }
@@ -96,6 +97,8 @@ export function str(p: Params, k: string): string {
 /** Whether a control's showIf condition holds. */
 export function shown(showIf: string | undefined, p: Params): boolean {
   if (!showIf) return true;
+  const ne = showIf.indexOf("!=");
+  if (ne >= 0) return String(p[showIf.slice(0, ne)]) !== showIf.slice(ne + 2);
   const i = showIf.indexOf("=");
   if (i < 0) return p[showIf] === true;
   return String(p[showIf.slice(0, i)]) === showIf.slice(i + 1);
