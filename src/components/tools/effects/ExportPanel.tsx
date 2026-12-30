@@ -109,7 +109,7 @@ export function ExportPanel({ effect, params, image, extraImages, designWidth, g
   return (
     <Panel>
       <SectionLabel first>HTML / CSS snippet</SectionLabel>
-      <Note>{effect.id === "marker" ? "Paste it into any page. It's an inline SVG, so it animates with no scripts." : "Paste it into any page. It's CSS only, so it animates with no scripts."}</Note>
+      <Note>{(effect.id === "marker" || effect.id === "halftone") ? "Paste it into any page. It's an inline SVG, so it animates with no scripts." : "Paste it into any page. It's CSS only, so it animates with no scripts."}</Note>
       <SegmentedPicker ariaLabel="Image in the snippet" value={imgMode} onChange={setImgMode}
         options={[{ value: "embed", label: "Embed image" }, { value: "path", label: "Link to file" }]} />
       {imgMode === "path" && (

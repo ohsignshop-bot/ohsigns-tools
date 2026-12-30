@@ -6,10 +6,11 @@ import { neon } from "./neon";
 import { holo } from "./holo";
 import { vinyl } from "./vinyl";
 import { marker } from "./marker";
+import { halftone } from "./halftone";
 
 // Add new effects here. Each one brings its own controls, shader and snippet
 // writer, and the tool picks them up with no other changes.
-export const EFFECTS: EffectDef[] = [crt, offRegister, glitch, neon, holo, vinyl, marker];
+export const EFFECTS: EffectDef[] = [crt, offRegister, glitch, neon, holo, vinyl, marker, halftone];
 
 export function getEffect(id: string): EffectDef {
   return EFFECTS.find((e) => e.id === id) ?? EFFECTS[0];
