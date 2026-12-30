@@ -1,0 +1,83 @@
+// Shared types for the Effects tool. Each effect is a plain object registered in
+// registry.ts: its controls are drawn from `controls`, the canvas preview and the
+// PNG / video / GIF exports run its WebGL2 fragment shader, and `css()` writes the
+// paste-in HTML/CSS snippet.
+
+export type ParamValue = number | boolean | string;
+export type Params = Record<string, ParamValue>;
+
+export type Control =
+  | { kind: "section"; label: string }
+  | { kind: "slider"; key: string; label: string; min: number; max: number; step: number; unit?: string; showIf?: string }
+  | { kind: "toggle"; key: string; label: string; showIf?: string }
+  | { kind: "color"; key: string; label: string; showIf?: string }
+  | { kind: "select"; key: string; label: string; options: { value: string; label: string }[]; showIf?: string };
+
+/** Everything the shader needs besides the effect's own params. */
+export type RenderContext = {
+  /** Seconds since the loop started, already wrapped to [0, loop). */
+  time: number;
+  /** Loop length in seconds (from effect.loopSeconds). */
+  loop: number;
+  /** Output pixels per design (CSS) pixel. Preview uses devicePixelRatio. */
+  scale: number;
+  /** Output size in pixels. */
+  width: number;
+  height: number;
+  /** Source image size in pixels. */
+  imageWidth: number;
+  imageHeight: number;
+  /** True when exporting a PNG with a see-through background. */
+  transparent: boolean;
+};
+
+export type Uniform = number | boolean | [number, number] | [number, number, number];
+
+export type SnippetOptions = {
+  /** What goes inside url(...): a data: URI or a path on his site. */
+  imageUrl: string;
+  /** Size the snippet shows at, in CSS pixels. */
+  width: number;
+  height: number;
+  /** Class name prefix, so two snippets on one page don't clash. */
+  className: string;
+  /** Accessible name for the image. */
+  alt: string;
+};
+
+export type Preset = { name: string; params: Params };
+
+export interface EffectDef {
+  id: string;
+  name: string;
+  blurb: string;
+  controls: Control[];
+  defaults: Params;
+  presets: Preset[];
+  /** Seconds in one seamless loop for these params. */
+  loopSeconds(p: Params): number;
+  /** GLSL ES 3.00 fragment shader. Gets u_img, u_res, u_scale, u_imgRes, u_time, u_loop, u_transparent plus its own uniforms. */
+  fragment: string;
+  uniforms(p: Params, ctx: RenderContext): Record<string, Uniform>;
+  /** Paste-in snippet: one <style> block and the markup. */
+  css(p: Params, o: SnippetOptions): string;
+}
+
+export function num(p: Params, k: string): number {
+  const v = p[k];
+  return typeof v === "number" ? v : parseFloat(String(v)) || 0;
+}
+export function bool(p: Params, k: string): boolean {
+  return p[k] === true || p[k] === "true";
+}
+export function str(p: Params, k: string): string {
+  return String(p[k] ?? "");
+}
+
+/** "#rrggbb" → [r,g,b] in 0..1. */
+export function hexToRgb(hex: string): [number, number, number] {
+  const m = /^#?([0-9a-f]{6})$/i.exec(hex.trim());
+  if (!m) return [0, 0, 0];
+  const n = parseInt(m[1], 16);
+  return [((n >> 16) & 255) / 255, ((n >> 8) & 255) / 255, (n & 255) / 255];
+}

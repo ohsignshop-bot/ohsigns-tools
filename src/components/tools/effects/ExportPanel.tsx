@@ -1,0 +1,177 @@
+import { useEffect, useMemo, useRef, useState } from "react";
+import { Panel, SectionLabel, Note, WarnBox } from "../../ui/Panel";
+import { ActionButton } from "../../ui/ActionButton";
+import { SegmentedPicker } from "../../ui/SegmentedPicker";
+import { exportGif, exportPng, exportVideo, snippetPage, download, slug, videoFormats, type SourceImage, type VideoFormat } from "../../../lib/effects/exports";
+import type { EffectDef, Params } from "../../../lib/effects/types";
+
+type Busy = { kind: "png" | "gif" | "video"; progress: number } | null;
+
+export function ExportPanel({ effect, params, image, designWidth, getTime }: {
+  effect: EffectDef; params: Params; image: SourceImage | null; designWidth: number; getTime: () => number;
+}) {
+  const [imgMode, setImgMode] = useState<"embed" | "path">("embed");
+  const [imgPath, setImgPath] = useState("/images/logo.png");
+  const [className, setClassName] = useState("ohfx-crt");
+  const [alt, setAlt] = useState("Oh! Signs");
+  const [copied, setCopied] = useState(false);
+
+  const [pngScale, setPngScale] = useState<"1" | "2" | "3">("2");
+  const [pngClear, setPngClear] = useState(false);
+
+  const formats = useMemo(() => (typeof window === "undefined" ? [] : videoFormats()), []);
+  const [fmtExt, setFmtExt] = useState<string>("");
+  const fmt: VideoFormat | undefined = formats.find((f) => f.ext === fmtExt) ?? formats[0];
+  const [videoW, setVideoW] = useState("1080");
+  const [loops, setLoops] = useState<"1" | "2" | "3">("1");
+
+  const [gifW, setGifW] = useState("600");
+  const [gifFps, setGifFps] = useState<"10" | "20" | "25">("20");
+
+  const [busy, setBusy] = useState<Busy>(null);
+  const [err, setErr] = useState("");
+  const abortRef = useRef<AbortController | null>(null);
+
+  useEffect(() => { setClassName(`ohfx-${effect.id}`); }, [effect.id]);
+  useEffect(() => { if (image) setAlt(image.name.replace(/\.[a-z0-9]+$/i, "").replace(/[-_]+/g, " ")); }, [image]);
+
+  const height = image ? Math.round((designWidth * image.height) / image.width) : 0;
+  const safeClass = /^[a-z][a-z0-9-]*$/i.test(className) ? className : "ohfx";
+  const snippet = useMemo(() => {
+    if (!image) return "";
+    return effect.css(params, {
+      imageUrl: imgMode === "embed" ? image.dataUrl : imgPath.replace(/["\\\n]/g, ""),
+      width: designWidth, height, className: safeClass, alt,
+    });
+  }, [effect, params, image, imgMode, imgPath, designWidth, height, safeClass, alt]);
+
+  const bigEmbed = image && imgMode === "embed" && image.dataUrl.length > 1_000_000;
+  const base = image ? `${slug(image.name)}-${effect.id}` : effect.id;
+  const job = image ? { effect, params, image } : null;
+
+  const run = async (kind: "png" | "gif" | "video", fn: (signal: AbortSignal) => Promise<Blob>, name: string) => {
+    if (busy) return;
+    setErr("");
+    const ac = new AbortController();
+    abortRef.current = ac;
+    setBusy({ kind, progress: 0 });
+    try {
+      const blob = await fn(ac.signal);
+      download(blob, name);
+    } catch (e) {
+      if (!(e instanceof DOMException && e.name === "AbortError")) setErr(e instanceof Error ? e.message : String(e));
+    } finally {
+      setBusy(null);
+      abortRef.current = null;
+    }
+  };
+  const progress = (p: number) => setBusy((b) => (b ? { ...b, progress: p } : b));
+
+  const copy = async () => {
+    try { await navigator.clipboard.writeText(snippet); setCopied(true); setTimeout(() => setCopied(false), 1600); }
+    catch { setErr("Couldn't copy. Select the text in the box and copy it yourself."); }
+  };
+
+  const loopS = effect.loopSeconds(params);
+  const gifFrames = Math.round(loopS * Number(gifFps));
+
+  return (
+    <Panel>
+      <SectionLabel first>HTML / CSS snippet</SectionLabel>
+      <Note>Paste it into any page. It's CSS only, so it animates with no scripts.</Note>
+      <SegmentedPicker ariaLabel="Image in the snippet" value={imgMode} onChange={setImgMode}
+        options={[{ value: "embed", label: "Embed image" }, { value: "path", label: "Link to file" }]} />
+      {imgMode === "path" && (
+        <div className="flex flex-col gap-1">
+          <label htmlFor="fx-path" className="text-[0.7rem] uppercase tracking-widest">Image path or URL on your site</label>
+          <input id="fx-path" type="text" value={imgPath} onChange={(e) => setImgPath(e.target.value)} spellCheck={false}
+            className="min-h-11 w-full border-2 border-ink bg-white px-2.5 py-2 text-base" />
+        </div>
+      )}
+      <div className="flex flex-col gap-3 sm:flex-row">
+        <div className="flex flex-1 flex-col gap-1">
+          <label htmlFor="fx-class" className="text-[0.7rem] uppercase tracking-widest">Class name</label>
+          <input id="fx-class" type="text" value={className} onChange={(e) => setClassName(e.target.value)} spellCheck={false}
+            className="min-h-11 w-full border-2 border-ink bg-white px-2.5 py-2 text-base" />
+        </div>
+        <div className="flex flex-1 flex-col gap-1">
+          <label htmlFor="fx-alt" className="text-[0.7rem] uppercase tracking-widest">Alt text</label>
+          <input id="fx-alt" type="text" value={alt} onChange={(e) => setAlt(e.target.value)}
+            className="min-h-11 w-full border-2 border-ink bg-white px-2.5 py-2 text-base" />
+        </div>
+      </div>
+      {safeClass !== className && <Note>Class names need to start with a letter and use only letters, numbers and dashes, so this uses "ohfx".</Note>}
+      {bigEmbed && <WarnBox>The embedded image is about {Math.round(image!.dataUrl.length / 1024)} KB of text. For a big image, "Link to file" keeps your page lighter.</WarnBox>}
+      <textarea readOnly value={snippet} aria-label="Snippet code" rows={8} spellCheck={false}
+        className="w-full resize-y border-2 border-ink bg-paper p-2 font-mono text-[0.7rem] leading-snug" onFocus={(e) => e.currentTarget.select()} />
+      <div className="flex flex-wrap gap-2">
+        <ActionButton small variant="save" onClick={copy}>{copied ? "Copied" : "Copy snippet"}</ActionButton>
+        <ActionButton small onClick={() => download(new Blob([snippetPage(snippet, alt || "Effect")], { type: "text/html" }), `${base}.html`)}>Download .html</ActionButton>
+      </div>
+
+      <SectionLabel>PNG (current frame)</SectionLabel>
+      <div className="flex flex-wrap items-center gap-3">
+        <SegmentedPicker ariaLabel="PNG size" value={pngScale} onChange={setPngScale}
+          options={[{ value: "1", label: "1×" }, { value: "2", label: "2×" }, { value: "3", label: "3×" }]} />
+        <label className="flex min-h-11 cursor-pointer items-center gap-2 text-[0.75rem] uppercase tracking-widest">
+          <input type="checkbox" checked={pngClear} onChange={(e) => setPngClear(e.target.checked)} className="h-5 w-5 accent-ink" />
+          See-through background
+        </label>
+      </div>
+      <Note>{designWidth * Number(pngScale)} × {height * Number(pngScale)}px. Pause the preview to pick the exact frame.</Note>
+      <ActionButton onClick={() => job && run("png", () => exportPng(job, designWidth, Number(pngScale), getTime(), pngClear), `${base}.png`)}>
+        {busy?.kind === "png" ? "Making PNG…" : "Download PNG"}
+      </ActionButton>
+
+      <SectionLabel>Looping video</SectionLabel>
+      {formats.length === 0 ? (
+        <Note>This browser can't record video. Try Chrome, Edge, Firefox or Safari.</Note>
+      ) : (
+        <>
+          <div className="flex flex-wrap items-end gap-3">
+            {formats.length > 1 && (
+              <SegmentedPicker ariaLabel="Video format" value={fmt?.ext ?? ""} onChange={setFmtExt}
+                options={formats.map((f) => ({ value: f.ext, label: f.label }))} />
+            )}
+            <div className="flex w-28 flex-col gap-1">
+              <label htmlFor="fx-vw" className="text-[0.7rem] uppercase tracking-widest">Width px</label>
+              <input id="fx-vw" type="number" min={128} max={3840} step={2} value={videoW} onChange={(e) => setVideoW(e.target.value)}
+                className="min-h-11 w-full border-2 border-ink bg-white px-2.5 py-2 text-base" />
+            </div>
+            <div className="flex flex-col gap-1">
+              <span className="text-[0.7rem] uppercase tracking-widest">Loops</span>
+              <SegmentedPicker ariaLabel="Number of loops" value={loops} onChange={setLoops}
+                options={[{ value: "1", label: "1" }, { value: "2", label: "2" }, { value: "3", label: "3" }]} />
+            </div>
+          </div>
+          <Note>{fmt?.label} · records in real time, so it takes {(loopS * Number(loops)).toFixed(1)}s. Keep this tab in front while it records.{formats.length === 1 && fmt?.ext === "webm" ? " This browser only records WebM; Safari and newer Chrome can record MP4." : ""}</Note>
+          <ActionButton onClick={() => job && fmt && run("video", (s) => exportVideo(job, designWidth, Math.max(128, parseInt(videoW, 10) || 1080), fmt, Number(loops), progress, s), `${base}.${fmt.ext}`)}>
+            {busy?.kind === "video" ? `Recording… ${Math.round(busy.progress * 100)}%` : `Record ${fmt?.label}`}
+          </ActionButton>
+        </>
+      )}
+
+      <SectionLabel>GIF</SectionLabel>
+      <div className="flex flex-wrap items-end gap-3">
+        <div className="flex w-28 flex-col gap-1">
+          <label htmlFor="fx-gw" className="text-[0.7rem] uppercase tracking-widest">Width px</label>
+          <input id="fx-gw" type="number" min={64} max={1600} step={1} value={gifW} onChange={(e) => setGifW(e.target.value)}
+            className="min-h-11 w-full border-2 border-ink bg-white px-2.5 py-2 text-base" />
+        </div>
+        <div className="flex flex-col gap-1">
+          <span className="text-[0.7rem] uppercase tracking-widest">Frames / sec</span>
+          <SegmentedPicker ariaLabel="GIF frame rate" value={gifFps} onChange={setGifFps}
+            options={[{ value: "10", label: "10" }, { value: "20", label: "20" }, { value: "25", label: "25" }]} />
+        </div>
+      </div>
+      <Note>{gifFrames} frames, one loop. GIFs only have 256 colors, so tiny dots get grainy and the file can be big; a smaller width or the video is often better.</Note>
+      <ActionButton onClick={() => job && run("gif", (s) => exportGif(job, designWidth, Math.max(64, parseInt(gifW, 10) || 600), Number(gifFps), progress, s), `${base}.gif`)}>
+        {busy?.kind === "gif" ? `Making GIF… ${Math.round(busy.progress * 100)}%` : "Make GIF"}
+      </ActionButton>
+
+      {busy && busy.kind !== "png" && <ActionButton small onClick={() => abortRef.current?.abort()}>Stop</ActionButton>}
+      {err && <WarnBox>{err}</WarnBox>}
+      {!image && <Note>Exports turn on once an image has loaded.</Note>}
+    </Panel>
+  );
+}
