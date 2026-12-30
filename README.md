@@ -34,6 +34,13 @@ npm run dev        # http://localhost:4321
   OTF (opentype.js), TTF and WOFF2 (fonteditor-core; `public/handfont/woff2.wasm` is a
   copy of its encoder). Kerning is written as both GPOS and kern tables. Work saves in
   localStorage; scanned boxes in IndexedDB.
+- Effects (`/effects`): upload a logo or image and rebuild it as an animated effect.
+  Effects live in `src/lib/effects/` and are listed in `registry.ts`; each one brings its
+  controls, a WebGL2 fragment shader (preview, PNG, video, GIF) and a CSS snippet writer,
+  so a new effect needs no UI code. First effect: CRT phosphor (`crt.ts`). Video uses
+  MediaRecorder (MP4 where the browser can, otherwise WebM), recorded in real time; GIF
+  uses the `gifenc` npm package with one palette per loop. Presets save as JSON;
+  current settings stay in localStorage.
 - QR generation uses the `qrcode-generator` npm package (no CDN).
 - Vehicle model autocomplete uses the free NHTSA vPIC API; degrades to free
   text when offline.
