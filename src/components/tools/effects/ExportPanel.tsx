@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Panel, SectionLabel, Note, WarnBox } from "../../ui/Panel";
 import { ActionButton } from "../../ui/ActionButton";
 import { SegmentedPicker } from "../../ui/SegmentedPicker";
-import { exportGif, exportPng, exportVideo, snippetPage, download, slug, videoFormats, type MadeImages, type SourceImage, type VideoFormat } from "../../../lib/effects/exports";
+import { exportGif, exportPng, exportVideo, snippetPage, download, slug, videoFormats, type Job, type MadeImages, type SourceImage, type VideoFormat } from "../../../lib/effects/exports";
 import type { EffectDef, Params } from "../../../lib/effects/types";
 
 type Busy = { kind: "png" | "gif" | "video"; progress: number } | null;
@@ -14,35 +14,47 @@ function siblingPath(path: string, suffix: string) {
   return `${m[1]}-${suffix}.png`;
 }
 
-export function ExportPanel({ effect, params, image, extraImages, designWidth, getTime }: {
-  effect: EffectDef; params: Params; image: SourceImage | null; extraImages: MadeImages | null; designWidth: number; getTime: () => number;
+/** The one effect a CSS snippet is made from. */
+export type SnippetSource = { effect: EffectDef; params: Params; extraImages: MadeImages | null };
+
+export function ExportPanel({ snippet: snip, noSnippetWhy, job, loopS, baseName, classDefault, image, designWidth, getTime }: {
+  /** Null when there's no snippet (a stack with two or more layers on); noSnippetWhy says why. */
+  snippet: SnippetSource | null;
+  noSnippetWhy: string;
+  job: Job | null;
+  /** Seconds in one loop of what's exported. */
+  loopS: number;
+  /** File name without the extension. */
+  baseName: string;
+  classDefault: string;
+  image: SourceImage | null; designWidth: number; getTime: () => number;
 }) {
+  return (
+    <Panel>
+      {snip ? <SnippetSection snip={snip} classDefault={classDefault} image={image} designWidth={designWidth} base={baseName} />
+        : (
+          <>
+            <SectionLabel first>HTML / CSS snippet</SectionLabel>
+            <Note>{noSnippetWhy}</Note>
+          </>
+        )}
+      <MediaSection job={job} loopS={loopS} base={baseName} image={image} designWidth={designWidth} getTime={getTime} />
+    </Panel>
+  );
+}
+
+function SnippetSection({ snip, classDefault, image, designWidth, base }: {
+  snip: SnippetSource; classDefault: string; image: SourceImage | null; designWidth: number; base: string;
+}) {
+  const { effect, params, extraImages } = snip;
   const [imgMode, setImgMode] = useState<"embed" | "path">("embed");
   const [imgPath, setImgPath] = useState("/images/logo.png");
   const [className, setClassName] = useState("ohfx-crt");
   const [alt, setAlt] = useState("Oh! Signs");
   const [copied, setCopied] = useState(false);
-
-  const [pngScale, setPngScale] = useState<"1" | "2" | "3">("2");
-  const [pngClear, setPngClear] = useState(false);
-
-  const formats = useMemo(() => (typeof window === "undefined" ? [] : videoFormats()), []);
-  const [fmtExt, setFmtExt] = useState<string>("");
-  const fmt: VideoFormat | undefined = formats.find((f) => f.ext === fmtExt) ?? formats[0];
-  const [videoW, setVideoW] = useState("1080");
-  const [loops, setLoops] = useState<"1" | "2" | "3">("1");
-
-  const [videoClear, setVideoClear] = useState(false);
-
-  const [gifW, setGifW] = useState("600");
-  const [gifClear, setGifClear] = useState(false);
-  const [gifFps, setGifFps] = useState<"10" | "20" | "25">("20");
-
-  const [busy, setBusy] = useState<Busy>(null);
   const [err, setErr] = useState("");
-  const abortRef = useRef<AbortController | null>(null);
 
-  useEffect(() => { setClassName(`ohfx-${effect.id}`); }, [effect.id]);
+  useEffect(() => { setClassName(classDefault); }, [classDefault]);
   useEffect(() => { if (image) setAlt(image.name.replace(/\.[a-z0-9]+$/i, "").replace(/[-_]+/g, " ")); }, [image]);
 
   const height = image ? Math.round((designWidth * image.height) / image.width) : 0;
@@ -77,37 +89,14 @@ export function ExportPanel({ effect, params, image, extraImages, designWidth, g
       await new Promise((r) => setTimeout(r, 350)); // browsers drop downloads fired all at once
     }
   };
-  const base = image ? `${slug(image.name)}-${effect.id}` : effect.id;
-  const job = image ? { effect, params, image } : null;
-
-  const run = async (kind: "png" | "gif" | "video", fn: (signal: AbortSignal) => Promise<Blob>, name: string) => {
-    if (busy) return;
-    setErr("");
-    const ac = new AbortController();
-    abortRef.current = ac;
-    setBusy({ kind, progress: 0 });
-    try {
-      const blob = await fn(ac.signal);
-      download(blob, name);
-    } catch (e) {
-      if (!(e instanceof DOMException && e.name === "AbortError")) setErr(e instanceof Error ? e.message : String(e));
-    } finally {
-      setBusy(null);
-      abortRef.current = null;
-    }
-  };
-  const progress = (p: number) => setBusy((b) => (b ? { ...b, progress: p } : b));
 
   const copy = async () => {
     try { await navigator.clipboard.writeText(snippet); setCopied(true); setTimeout(() => setCopied(false), 1600); }
     catch { setErr("Couldn't copy. Select the text in the box and copy it yourself."); }
   };
 
-  const loopS = effect.loopSeconds(params);
-  const gifFrames = Math.round(loopS * Number(gifFps));
-
   return (
-    <Panel>
+    <>
       <SectionLabel first>HTML / CSS snippet</SectionLabel>
       <Note>{(effect.id === "marker" || effect.id === "halftone") ? "Paste it into any page. It's an inline SVG, so it animates with no scripts." : "Paste it into any page. It's CSS only, so it animates with no scripts."}</Note>
       <SegmentedPicker ariaLabel="Image in the snippet" value={imgMode} onChange={setImgMode}
@@ -145,6 +134,56 @@ export function ExportPanel({ effect, params, image, extraImages, designWidth, g
         <ActionButton small onClick={() => download(new Blob([snippetPage(snippet, alt || "Effect")], { type: "text/html" }), `${base}.html`)}>Download .html</ActionButton>
       </div>
 
+      {err && <WarnBox>{err}</WarnBox>}
+    </>
+  );
+}
+
+function MediaSection({ job, loopS, base, image, designWidth, getTime }: {
+  job: Job | null; loopS: number; base: string; image: SourceImage | null; designWidth: number; getTime: () => number;
+}) {
+  const [pngScale, setPngScale] = useState<"1" | "2" | "3">("2");
+  const [pngClear, setPngClear] = useState(false);
+
+  const formats = useMemo(() => (typeof window === "undefined" ? [] : videoFormats()), []);
+  const [fmtExt, setFmtExt] = useState<string>("");
+  const fmt: VideoFormat | undefined = formats.find((f) => f.ext === fmtExt) ?? formats[0];
+  const [videoW, setVideoW] = useState("1080");
+  const [loops, setLoops] = useState<"1" | "2" | "3">("1");
+
+  const [videoClear, setVideoClear] = useState(false);
+
+  const [gifW, setGifW] = useState("600");
+  const [gifClear, setGifClear] = useState(false);
+  const [gifFps, setGifFps] = useState<"10" | "20" | "25">("20");
+
+  const [busy, setBusy] = useState<Busy>(null);
+  const [err, setErr] = useState("");
+  const abortRef = useRef<AbortController | null>(null);
+
+  const run = async (kind: "png" | "gif" | "video", fn: (signal: AbortSignal) => Promise<Blob>, name: string) => {
+    if (busy) return;
+    setErr("");
+    const ac = new AbortController();
+    abortRef.current = ac;
+    setBusy({ kind, progress: 0 });
+    try {
+      const blob = await fn(ac.signal);
+      download(blob, name);
+    } catch (e) {
+      if (!(e instanceof DOMException && e.name === "AbortError")) setErr(e instanceof Error ? e.message : String(e));
+    } finally {
+      setBusy(null);
+      abortRef.current = null;
+    }
+  };
+  const progress = (p: number) => setBusy((b) => (b ? { ...b, progress: p } : b));
+
+  const gifFrames = Math.round(loopS * Number(gifFps));
+  const height = image ? Math.round((designWidth * image.height) / image.width) : 0;
+
+  return (
+    <>
       <SectionLabel>PNG (current frame)</SectionLabel>
       <div className="flex flex-wrap items-center gap-3">
         <SegmentedPicker ariaLabel="PNG size" value={pngScale} onChange={setPngScale}
@@ -189,7 +228,7 @@ export function ExportPanel({ effect, params, image, extraImages, designWidth, g
             </label>
           )}
           {videoClear && fmt?.ext === "webm" && <Note>See-through WebM is for editing apps and keying. Chrome and Edge keep the clear background; other browsers fill it black. Instagram doesn't take WebM, so for a post or Reel use MP4 on a solid or green background.</Note>}
-          {videoClear && fmt?.ext !== "webm" && <Note>MP4 can't be see-through, so this records on the effect's background color.</Note>}
+          {videoClear && fmt?.ext !== "webm" && <Note>MP4 can't be see-through, so this records on the background color.</Note>}
           <Note>{fmt?.label} · records in real time, so it takes {(loopS * Number(loops)).toFixed(1)}s. Keep this tab in front while it records.{formats.length === 1 && fmt?.ext === "webm" ? " This browser only records WebM; Safari and newer Chrome can record MP4." : ""}</Note>
           <ActionButton onClick={() => job && fmt && run("video", (s) => exportVideo(job, designWidth, Math.max(128, parseInt(videoW, 10) || 1080), fmt, Number(loops), progress, s, videoClear), `${base}.${fmt.ext}`)}>
             {busy?.kind === "video" ? `Recording… ${Math.round(busy.progress * 100)}%` : `Record ${fmt?.label}`}
@@ -223,6 +262,6 @@ export function ExportPanel({ effect, params, image, extraImages, designWidth, g
       {busy && busy.kind !== "png" && <ActionButton small onClick={() => abortRef.current?.abort()}>Stop</ActionButton>}
       {err && <WarnBox>{err}</WarnBox>}
       {!image && <Note>Exports turn on once an image has loaded.</Note>}
-    </Panel>
+    </>
   );
 }

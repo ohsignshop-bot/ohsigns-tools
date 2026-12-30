@@ -7,9 +7,9 @@ import type { EffectDef, Params } from "../../../lib/effects/types";
  * while they're being made or when the effect needs none. Remade only when the image
  * or the effect's cache key changes, not on every slider move.
  */
-export function useSnippetImages(effect: EffectDef, image: SourceImage | null, params: Params): MadeImages | null {
-  const spec = effect.snippetImages;
-  const key = spec ? `${effect.id}|${spec.cacheKey(params)}` : "";
+export function useSnippetImages(effect: EffectDef | null, image: SourceImage | null, params: Params): MadeImages | null {
+  const spec = effect?.snippetImages;
+  const key = spec && effect ? `${effect.id}|${spec.cacheKey(params)}` : "";
   const [made, setMade] = useState<{ key: string; image: SourceImage; out: MadeImages } | null>(null);
 
   useEffect(() => {
