@@ -1,5 +1,5 @@
 import { GIFEncoder, quantize, applyPalette } from "gifenc";
-import { EffectRenderer } from "./renderer";
+import { EffectRenderer, sourceRGBA } from "./renderer";
 import type { EffectDef, Params, SnippetImages } from "./types";
 
 export type SourceImage = {
@@ -169,17 +169,11 @@ export type MadeImages = {
   blobs: Record<string, Blob>;
 };
 
-const SNIPPET_MAX_SIDE = 1600;
-
 /** Makes an effect's extra snippet images (e.g. ink plates) from the source image. */
 export async function makeSnippetImages(spec: SnippetImages, image: SourceImage, params: Params): Promise<MadeImages> {
-  const s = Math.min(1, SNIPPET_MAX_SIDE / Math.max(image.width, image.height));
-  const w = Math.max(1, Math.round(image.width * s)), h = Math.max(1, Math.round(image.height * s));
+  const made = spec.make(sourceRGBA(image.bitmap, image.width, image.height), params);
   const c = document.createElement("canvas");
-  c.width = w; c.height = h;
   const ctx = c.getContext("2d", { willReadFrequently: true })!;
-  ctx.drawImage(image.bitmap, 0, 0, w, h);
-  const made = spec.make(ctx.getImageData(0, 0, w, h), params);
   const urls: Record<string, string> = {}, blobs: Record<string, Blob> = {};
   for (const [key, m] of Object.entries(made)) {
     // Images can be a different size from the source (e.g. a glow that reaches past it).

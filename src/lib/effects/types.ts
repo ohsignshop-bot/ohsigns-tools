@@ -53,6 +53,17 @@ export type SnippetOptions = {
 /** Straight (not premultiplied) RGBA pixels, like ImageData. */
 export type RGBA = { width: number; height: number; data: Uint8ClampedArray };
 
+/** One float per pixel, row 0 at the top. Sent to the shader as a filtered single-channel texture. */
+export type DataTexture = { width: number; height: number; data: Float32Array };
+
+/** Extra textures an effect's shader needs, worked out from the source image in the browser. */
+export type DataTextures = {
+  /** Changes when the textures need remaking. */
+  cacheKey(p: Params): string;
+  /** Each key becomes a sampler2D uniform named u_<key>; read its .r channel. */
+  make(src: RGBA, p: Params): Record<string, DataTexture>;
+};
+
 /** Extra images an effect's snippet needs, made from the source image in the browser. */
 export type SnippetImages = {
   /** What to call them in the export panel, plural (default "plate images"). */
@@ -78,6 +89,8 @@ export interface EffectDef {
   /** GLSL ES 3.00 fragment shader. Gets u_img, u_res, u_scale, u_imgRes, u_time, u_loop, u_transparent plus its own uniforms. */
   fragment: string;
   uniforms(p: Params, ctx: RenderContext): Record<string, Uniform>;
+  /** Optional: data textures the shader reads besides u_img (e.g. a per-pixel time map). */
+  textures?: DataTextures;
   /** Optional: images the snippet uses instead of the original (e.g. one per ink plate). */
   snippetImages?: SnippetImages;
   /** Paste-in snippet: one <style> block and the markup. */
