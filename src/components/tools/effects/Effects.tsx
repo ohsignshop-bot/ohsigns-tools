@@ -241,7 +241,8 @@ export default function Effects() {
     if (!playing) { timeRef.current = scrub; draw(scrub); return; }
     let raf = 0, last = performance.now();
     const frame = (now: number) => {
-      timeRef.current = (timeRef.current + (now - last) / 1000) % loopRef.current;
+      // The first frame's timestamp can be a little before `last`, so never step backwards.
+      timeRef.current = (timeRef.current + Math.max(0, now - last) / 1000) % loopRef.current;
       last = now;
       draw(timeRef.current);
       if (scrubRef.current) scrubRef.current.value = String(timeRef.current);
@@ -743,7 +744,7 @@ export default function Effects() {
                     <input type="file" accept=".json,application/json" className="sr-only" onChange={(e) => { loadPreset(e.target.files?.[0]); e.target.value = ""; }} />
                   </label>
                 </div>
-                <div className="flex gap-1.5 overflow-x-auto pb-1">
+                <div className="flex gap-1.5 overflow-x-auto pb-1 lg:flex-wrap lg:overflow-visible lg:pb-0">
                   {effect.presets.map((p) => (
                     <button key={p.name} type="button" onClick={() => applyPreset(p.params)} className={`${chip} bg-white hover:bg-paper`}>{p.name}</button>
                   ))}
