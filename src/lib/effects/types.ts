@@ -31,6 +31,12 @@ export type RenderContext = {
   imageHeight: number;
   /** True when exporting a PNG with a see-through background. */
   transparent: boolean;
+  /**
+   * True when the effect is one layer of a stack. Its u_img is then the layer below's
+   * result (already placed with the stack's margin, so the effect's own margin is 0),
+   * and it can change every frame.
+   */
+  stacked?: boolean;
 };
 
 /** A Float32Array is sent as an array of vec4 (4 floats per entry). */

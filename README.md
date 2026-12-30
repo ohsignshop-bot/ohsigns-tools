@@ -41,6 +41,20 @@ npm run dev        # http://localhost:4321
   MediaRecorder (MP4 where the browser can, otherwise WebM), recorded in real time (see-through WebM where the browser can); GIF
   uses the `gifenc` npm package with one palette per loop, optionally with a clear color. Presets save as JSON;
   current settings stay in localStorage.
+  Effects can be stacked like layers (`stack.ts`, drawn by `StackRenderer` in `renderer.ts`). The
+  image is placed once on a canvas-sized texture with the stack's margin (the biggest of the
+  layers' `pad` settings, or one you set); then each switched-on layer, bottom first, runs its own
+  shader with `pad` 0 and `ctx.stacked` true, see-through, into a texture that the next layer reads
+  as its `u_img` (premultiplied, mipmapped, row 0 at the top, like an uploaded image). The last
+  result is laid on the stack's background, or left see-through, on the canvas. Data textures are
+  worked out from the image at rest, placed the same way, so the stroke map and sticker outline
+  don't follow a moving layer under them (the tool warns and offers to move them under it); Halftone
+  pulse reads its cells from the layer below every frame when stacked (`u_live`). Loops: the stack's
+  loop is picked automatically (the longest layer's, or a multiple of one layer's loop of at most
+  12s that keeps every layer within 15% of its own speed) or set by hand, and each layer repeats a
+  whole number of times in it, retimed slightly to fit, or plays once, stretched. A stack has no CSS
+  snippet unless exactly one layer is on, because each effect's snippet redraws the image from its
+  own picture files. Stacks save as JSON (`kind: "stack"`); one layer is the plain single-effect tool.
 - QR generation uses the `qrcode-generator` npm package (no CDN).
 - Vehicle model autocomplete uses the free NHTSA vPIC API; degrades to free
   text when offline.

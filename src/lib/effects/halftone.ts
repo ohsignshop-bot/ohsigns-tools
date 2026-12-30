@@ -72,7 +72,34 @@ uniform bool u_ink;
 uniform vec3 u_inkCol;
 uniform float u_pad;
 uniform vec3 u_bg;
+uniform bool u_live;       // in a stack: read each cell from the layer below, every frame
+uniform float u_tone;      // 0 shape coverage, 1 dark parts, 2 light parts
 out vec4 outColor;
+
+// In a stack the picture under the halftone can move and change color, so each cell's
+// ink amount and color are read from it every frame: 4 x 4 samples spread over the cell
+// (the same sums makeCells does on the CPU). u_img is premultiplied.
+void liveCell(vec2 c, vec2 ctr, vec2 size, out float amt, out vec3 col) {
+  float sa = 0.0, st = 0.0;
+  vec3 sc = vec3(0.0);
+  float spacing = u_imgRes.x / u_N / 4.0; // texels between samples
+  float lod = max(0.0, log2(max(spacing, 1.0)));
+  for (int j = 0; j < 4; j++) {
+    for (int i = 0; i < 4; i++) {
+      vec2 L = c + (vec2(float(i), float(j)) + 0.5) / 4.0 - 0.5;
+      vec2 d = vec2(u_rot.x * L.x - u_rot.y * L.y, u_rot.y * L.x + u_rot.x * L.y) / u_N;
+      vec2 uv = (d + ctr) * size.x / size;
+      vec4 s = textureLod(u_img, clamp(uv, 0.0, 1.0), lod);
+      if (any(lessThan(uv, vec2(0.0))) || any(greaterThan(uv, vec2(1.0)))) s = vec4(0.0);
+      float lumA = dot(s.rgb, vec3(0.2126, 0.7152, 0.0722)); // luminance x alpha
+      sa += s.a;
+      st += u_tone < 0.5 ? s.a : u_tone < 1.5 ? s.a - lumA : lumA;
+      sc += s.rgb;
+    }
+  }
+  amt = st / 16.0;
+  col = sa > 0.0 ? sc / sa : vec3(0.0);
+}
 
 void main() {
   vec2 px = vec2(gl_FragCoord.x, u_res.y - gl_FragCoord.y);
@@ -97,6 +124,7 @@ void main() {
   float amt = texture(u_amt, uv).r;
   vec3 col = vec3(texture(u_cr, uv).r, texture(u_cg, uv).r, texture(u_cb, uv).r);
   if (!inGrid) amt = 0.0;
+  if (u_live) liveCell(c, ctr, size, amt, col);
   amt = clamp(amt, 0.0, 1.0);
 
   float D, rFull;
@@ -475,6 +503,8 @@ export const halftone: EffectDef = {
       u_inkCol: hexToRgb(safeColor(str(p, "ink"))),
       u_pad: num(p, "pad"),
       u_bg: hexToRgb(bgColor(p)),
+      u_live: !!ctx.stacked,
+      u_tone: str(p, "tone") === "dark" ? 1 : str(p, "tone") === "light" ? 2 : 0,
     };
   },
   css(p, o) {

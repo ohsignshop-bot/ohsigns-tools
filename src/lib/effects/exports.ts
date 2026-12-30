@@ -1,6 +1,7 @@
 import { GIFEncoder, quantize, applyPalette } from "gifenc";
-import { EffectRenderer, sourceRGBA } from "./renderer";
+import { EffectRenderer, StackRenderer, sourceRGBA } from "./renderer";
 import type { EffectDef, Params, SnippetImages } from "./types";
+import { bgRgb, layerTime, planStack, stackMargin, type Layer, type StackSettings } from "./stack";
 
 export type SourceImage = {
   /** Decoded image for WebGL. */
@@ -12,7 +13,18 @@ export type SourceImage = {
   name: string;
 };
 
-export type Job = { effect: EffectDef; params: Params; image: SourceImage };
+/** One effect, or a stack of them (two or more layers). */
+export type Job =
+  | { kind?: "single"; effect: EffectDef; params: Params; image: SourceImage }
+  | { kind: "stack"; layers: Layer[]; settings: StackSettings; image: SourceImage };
+
+/** Seconds in one seamless loop of the job. */
+export function jobLoop(job: Job): number {
+  return job.kind === "stack" ? planStack(job.layers, job.settings).loop : job.effect.loopSeconds(job.params);
+}
+
+/** Something that draws the job's frames onto its canvas. */
+type Drawer = { canvas: HTMLCanvasElement; render(time: number, scale: number, transparent: boolean): void; dispose(): void };
 
 /** Design size (CSS px) → pixel size at a given width, keeping the aspect ratio. */
 export function sizeFor(image: SourceImage, designWidth: number, outWidth: number, even = false) {
@@ -22,7 +34,7 @@ export function sizeFor(image: SourceImage, designWidth: number, outWidth: numbe
   return { w, h, scale: w / designWidth };
 }
 
-function makeRenderer(job: Job, w: number, h: number, attach = false) {
+function makeRenderer(job: Job, w: number, h: number, attach = false): Drawer {
   const canvas = document.createElement("canvas");
   canvas.width = w;
   canvas.height = h;
@@ -31,10 +43,28 @@ function makeRenderer(job: Job, w: number, h: number, attach = false) {
     Object.assign(canvas.style, { position: "fixed", left: "-99999px", top: "0", pointerEvents: "none" });
     document.body.appendChild(canvas);
   }
+  if (job.kind === "stack") {
+    const r = new StackRenderer(canvas, { preserve: true });
+    r.setImage(job.image.bitmap, job.image.width, job.image.height);
+    const plan = planStack(job.layers, job.settings);
+    const margin = stackMargin(job.layers, job.settings);
+    const bg = bgRgb(job.settings);
+    return {
+      canvas,
+      render(time, scale, transparent) {
+        r.render(plan.layers.map((lp) => ({ effect: lp.effect, params: lp.params, time: layerTime(plan, lp, time) })), { scale, transparent, margin, bg });
+      },
+      dispose: () => r.dispose(),
+    };
+  }
   const r = new EffectRenderer(canvas, { preserve: true });
   r.setEffect(job.effect);
   r.setImage(job.image.bitmap, job.image.width, job.image.height);
-  return r;
+  return {
+    canvas,
+    render: (time, scale, transparent) => r.render(job.params, { time, scale, transparent }),
+    dispose: () => r.dispose(),
+  };
 }
 
 function canvasBlob(c: HTMLCanvasElement, type = "image/png"): Promise<Blob> {
@@ -47,7 +77,7 @@ export async function exportPng(job: Job, designWidth: number, scale: number, ti
   const { w, h } = sizeFor(job.image, designWidth, designWidth * scale);
   const r = makeRenderer(job, w, h);
   try {
-    r.render(job.params, { time, scale: w / designWidth, transparent });
+    r.render(time, w / designWidth, transparent);
     return await canvasBlob(r.canvas);
   } finally { r.dispose(); }
 }
@@ -65,10 +95,10 @@ export async function exportGif(
   const c2 = document.createElement("canvas");
   c2.width = w; c2.height = h;
   const ctx = c2.getContext("2d", { willReadFrequently: true })!;
-  const loop = job.effect.loopSeconds(job.params);
+  const loop = jobLoop(job);
   const frames = Math.max(1, Math.round(loop * fps));
   const grab = (i: number) => {
-    r.render(job.params, { time: (i / frames) * loop, scale, transparent });
+    r.render((i / frames) * loop, scale, transparent);
     ctx.clearRect(0, 0, w, h);
     ctx.drawImage(r.canvas, 0, 0);
     return ctx.getImageData(0, 0, w, h).data;
@@ -132,10 +162,10 @@ export async function exportVideo(
   const clear = transparent && fmt.ext === "webm";
   const { w, h, scale } = sizeFor(job.image, designWidth, outWidth, true);
   const r = makeRenderer(job, w, h, true);
-  const loop = job.effect.loopSeconds(job.params);
+  const loop = jobLoop(job);
   const total = loop * loops;
   try {
-    r.render(job.params, { time: 0, scale, transparent: clear });
+    r.render(0, scale, clear);
     const stream = r.canvas.captureStream(30);
     const rec = new MediaRecorder(stream, { mimeType: fmt.mime, videoBitsPerSecond: 8_000_000 });
     const chunks: Blob[] = [];
@@ -147,7 +177,7 @@ export async function exportVideo(
       const frame = () => {
         if (signal?.aborted) { rec.stop(); rej(new DOMException("Stopped", "AbortError")); return; }
         const t = (performance.now() - t0) / 1000;
-        r.render(job.params, { time: Math.min(t, total), scale, transparent: clear });
+        r.render(Math.min(t, total), scale, clear);
         onProgress(Math.min(1, t / total));
         if (t >= total) { rec.stop(); res(); } else requestAnimationFrame(frame);
       };
