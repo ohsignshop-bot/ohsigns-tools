@@ -1,4 +1,4 @@
-import type { Control, Params } from "../../../lib/effects/types";
+import { shown, type Control, type Params } from "../../../lib/effects/types";
 import { SectionLabel } from "../../ui/Panel";
 
 // Draws an effect's controls from its `controls` list, so a new effect needs no UI code.
@@ -18,7 +18,7 @@ export function EffectControls({ controls, params, onChange, idPrefix }: {
           first = false;
           return el;
         }
-        if (c.showIf && params[c.showIf] !== true) return null;
+        if (!shown(c.showIf, params)) return null;
         const id = `${idPrefix}-${c.key}`;
         if (c.kind === "slider") {
           const v = Number(params[c.key]);

@@ -6,6 +6,7 @@
 export type ParamValue = number | boolean | string;
 export type Params = Record<string, ParamValue>;
 
+// showIf: "key" shows the control when that toggle is on; "key=value" when a select has that value.
 export type Control =
   | { kind: "section"; label: string }
   | { kind: "slider"; key: string; label: string; min: number; max: number; step: number; unit?: string; showIf?: string }
@@ -43,6 +44,20 @@ export type SnippetOptions = {
   className: string;
   /** Accessible name for the image. */
   alt: string;
+  /** URLs of the effect's extra images (see EffectDef.snippetImages), by key. */
+  images?: Record<string, string>;
+};
+
+/** Straight (not premultiplied) RGBA pixels, like ImageData. */
+export type RGBA = { width: number; height: number; data: Uint8ClampedArray };
+
+/** Extra images an effect's snippet needs, made from the source image in the browser. */
+export type SnippetImages = {
+  /** Which images these params use, and the file-name suffix for each. */
+  names(p: Params): { key: string; suffix: string }[];
+  /** Changes when the images need remaking. */
+  cacheKey(p: Params): string;
+  make(src: RGBA, p: Params): Record<string, RGBA>;
 };
 
 export type Preset = { name: string; params: Params };
@@ -59,6 +74,8 @@ export interface EffectDef {
   /** GLSL ES 3.00 fragment shader. Gets u_img, u_res, u_scale, u_imgRes, u_time, u_loop, u_transparent plus its own uniforms. */
   fragment: string;
   uniforms(p: Params, ctx: RenderContext): Record<string, Uniform>;
+  /** Optional: images the snippet uses instead of the original (e.g. one per ink plate). */
+  snippetImages?: SnippetImages;
   /** Paste-in snippet: one <style> block and the markup. */
   css(p: Params, o: SnippetOptions): string;
 }
@@ -72,6 +89,13 @@ export function bool(p: Params, k: string): boolean {
 }
 export function str(p: Params, k: string): string {
   return String(p[k] ?? "");
+}
+/** Whether a control's showIf condition holds. */
+export function shown(showIf: string | undefined, p: Params): boolean {
+  if (!showIf) return true;
+  const i = showIf.indexOf("=");
+  if (i < 0) return p[showIf] === true;
+  return String(p[showIf.slice(0, i)]) === showIf.slice(i + 1);
 }
 
 /** "#rrggbb" → [r,g,b] in 0..1. */

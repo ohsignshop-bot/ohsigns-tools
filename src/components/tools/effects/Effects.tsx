@@ -10,6 +10,7 @@ import { snippetPage, download, type SourceImage } from "../../../lib/effects/ex
 import type { Params } from "../../../lib/effects/types";
 import { EffectControls } from "./Controls";
 import { ExportPanel } from "./ExportPanel";
+import { useSnippetImages } from "./useSnippetImages";
 
 const STORE_KEY = "ohfx:v1";
 const SAMPLE = "/effects/sample-logo.png";
@@ -154,12 +155,15 @@ export default function Effects() {
     if (f) useImage(f, f.name);
   };
 
+  const extraImages = useSnippetImages(effect, image, params);
+  const needsExtra = !!effect.snippetImages;
+
   // Live CSS snippet preview uses the embedded image.
   const cssPreview = useMemo(() => {
-    if (view !== "css" || !image) return "";
-    const snip = effect.css(params, { imageUrl: image.dataUrl, width: designWidth, height: designHeight, className: "ohfx-preview", alt: "Preview" });
+    if (view !== "css" || !image || (needsExtra && !extraImages)) return "";
+    const snip = effect.css(params, { imageUrl: image.dataUrl, width: designWidth, height: designHeight, className: "ohfx-preview", alt: "Preview", images: extraImages?.urls });
     return snippetPage(snip, "Snippet preview", "#0b0b0b");
-  }, [view, image, effect, params, designWidth, designHeight]);
+  }, [view, image, effect, params, designWidth, designHeight, needsExtra, extraImages]);
 
   return (
     <div className="flex w-full max-w-6xl flex-col gap-5 lg:flex-row lg:items-start">
@@ -205,16 +209,18 @@ export default function Effects() {
           )}
           {view === "css" && (
             <div className="border-t-3 border-ink px-3 py-2 text-[0.7rem]">
-              This is the paste-in snippet running on its own, CSS only. It looks close to the preview, but browsers draw the tiny dots a little differently.
+              {effect.id === "crt"
+                ? "This is the paste-in snippet running on its own, CSS only. It looks close to the preview, but browsers draw the tiny dots a little differently."
+                : "This is the paste-in snippet running on its own, CSS only. It moves the same way as the preview."}
             </div>
           )}
-          {zoom === "fit" && view === "canvas" && <div className="border-t-3 border-ink px-3 py-2 text-[0.7rem]">If the preview is shrunk to fit, the dots can shimmer. Switch to 100% to see them true size.</div>}
+          {zoom === "fit" && view === "canvas" && effect.id === "crt" && <div className="border-t-3 border-ink px-3 py-2 text-[0.7rem]">If the preview is shrunk to fit, the dots can shimmer. Switch to 100% to see them true size.</div>}
         </Panel>
 
         {glError && <WarnBox>{glError}</WarnBox>}
         {imgError && <WarnBox>{imgError}</WarnBox>}
 
-        <ExportPanel effect={effect} params={params} image={image} designWidth={designWidth} getTime={() => (playing ? timeRef.current : scrub)} />
+        <ExportPanel effect={effect} params={params} image={image} extraImages={extraImages} designWidth={designWidth} getTime={() => (playing ? timeRef.current : scrub)} />
       </div>
 
       <div className="flex w-full flex-col gap-4 lg:w-80 lg:shrink-0">
@@ -242,7 +248,7 @@ export default function Effects() {
             <input id="fx-width" type="number" min={64} max={2400} step={1} value={designWidth}
               onChange={(e) => { const n = parseInt(e.target.value, 10); if (n >= 64 && n <= 2400) setDesignWidth(n); }}
               className="min-h-11 w-full border-2 border-ink bg-white px-2.5 py-2 text-base" />
-            <Note>How wide it shows on your site. Dot sizes are measured at this width.</Note>
+            <Note>How wide it shows on your site. Pixel sizes in the controls (dots, drift, margin) are measured at this width.</Note>
           </div>
         </Panel>
 
