@@ -196,7 +196,7 @@ function blobDataUrl(b: Blob): Promise<string> {
   return new Promise((res, rej) => {
     const fr = new FileReader();
     fr.onload = () => res(String(fr.result));
-    fr.onerror = () => rej(new Error("Couldn't read the plate image."));
+    fr.onerror = () => rej(new Error("Couldn't read one of the snippet images."));
     fr.readAsDataURL(b);
   });
 }

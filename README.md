@@ -37,7 +37,7 @@ npm run dev        # http://localhost:4321
 - Effects (`/effects`): upload a logo or image and rebuild it as an animated effect.
   Effects live in `src/lib/effects/` and are listed in `registry.ts`; each one brings its
   controls, a WebGL2 fragment shader (preview, PNG, video, GIF) and a CSS snippet writer,
-  so a new effect needs no UI code. Effects so far: CRT phosphor (`crt.ts`) and Off-Register wobble (`offregister.ts`, CMYK plates that drift and snap back; its CSS snippet uses one PNG per plate, made in the browser through `snippetImages`). Video uses
+  so a new effect needs no UI code. Effects so far: CRT phosphor (`crt.ts`) and Off-Register wobble (`offregister.ts`, CMYK plates that drift and snap back; its CSS snippet uses one PNG per plate, made in the browser through `snippetImages`), and Glitch / RGB split (`glitch.ts`, stepped jolts where the color channels tear apart, slices jump and the picture shakes; its snippet uses one PNG per color channel, tiled into strips with `clip-path` keyframes). Video uses
   MediaRecorder (MP4 where the browser can, otherwise WebM), recorded in real time (see-through WebM where the browser can); GIF
   uses the `gifenc` npm package with one palette per loop, optionally with a clear color. Presets save as JSON;
   current settings stay in localStorage.

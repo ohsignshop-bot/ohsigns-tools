@@ -125,7 +125,8 @@ export class EffectRenderer {
     if (!this.locs.has(name)) this.locs.set(name, gl.getUniformLocation(this.program!, name));
     const loc = this.locs.get(name);
     if (!loc) return; // the shader doesn't use it
-    if (isSampler || typeof v === "boolean") gl.uniform1i(loc, Number(v));
+    if (v instanceof Float32Array) gl.uniform4fv(loc, v);
+    else if (isSampler || typeof v === "boolean") gl.uniform1i(loc, Number(v));
     else if (typeof v === "number") gl.uniform1f(loc, v);
     else if (v.length === 2) gl.uniform2f(loc, v[0], v[1]);
     else gl.uniform3f(loc, v[0], v[1], v[2]);

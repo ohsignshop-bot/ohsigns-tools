@@ -49,6 +49,7 @@ export function ExportPanel({ effect, params, image, extraImages, designWidth, g
   const safeClass = /^[a-z][a-z0-9-]*$/i.test(className) ? className : "ohfx";
   const extraNames = effect.snippetImages?.names(params) ?? [];
   const waitingExtra = !!effect.snippetImages && !extraImages;
+  const noun = effect.snippetImages?.noun ?? "plate images";
   const snippet = useMemo(() => {
     if (!image || waitingExtra) return "";
     const images: Record<string, string> = {};
@@ -131,11 +132,11 @@ export function ExportPanel({ effect, params, image, extraImages, designWidth, g
         </div>
       </div>
       {safeClass !== className && <Note>Class names need to start with a letter and use only letters, numbers and dashes, so this uses "ohfx".</Note>}
-      {effect.snippetImages && <Note>This snippet uses {extraNames.length} plate images made from yours{imgMode === "path" ? ", named after your path. Download them and put them next to it on your site." : ", embedded in the code."}</Note>}
+      {effect.snippetImages && <Note>This snippet uses {extraNames.length} {noun} made from yours{imgMode === "path" ? ", named after your path. Download them and put them next to it on your site." : ", embedded in the code."}</Note>}
       {effect.snippetImages && imgMode === "path" && (
-        <ActionButton small onClick={downloadPlates}>{extraImages ? `Download ${extraNames.length} plate images` : "Making plate images…"}</ActionButton>
+        <ActionButton small onClick={downloadPlates}>{extraImages ? `Download ${extraNames.length} ${noun}` : `Making ${noun}…`}</ActionButton>
       )}
-      {waitingExtra && image && <Note>Making the plate images…</Note>}
+      {waitingExtra && image && <Note>Making the {noun}…</Note>}
       {bigEmbed && <WarnBox>The embedded image{effect.snippetImages ? "s are" : " is"} about {Math.round(embedSize / 1024)} KB of text. For a big image, "Link to file" keeps your page lighter.</WarnBox>}
       <textarea readOnly value={snippet} aria-label="Snippet code" rows={8} spellCheck={false}
         className="w-full resize-y border-2 border-ink bg-paper p-2 font-mono text-[0.7rem] leading-snug" onFocus={(e) => e.currentTarget.select()} />
