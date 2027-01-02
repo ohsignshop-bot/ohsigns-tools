@@ -1,0 +1,626 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>Memecoin paper simulator</title>
+<meta name="description" content="Paper-trading simulator that follows newly launched Solana tokens using free public data and logs pretend sniping trades with fees, slippage and failed fills. Simulated only, no real money.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Red+Hat+Display:wght@700&family=Red+Hat+Text:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#070f26;--band:#0b1f4b;--panel:#10295e;--ink:#eef2fb;--mute:#a9b6d6;--line:#22407e;--acc:#ff3d86;--up:#3ddc97;--down:#ff6b6b;--warn:#ffc857;color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Red Hat Text",system-ui,sans-serif;overflow-x:clip}
+h1,h2{font-family:"Red Hat Display",system-ui,sans-serif;line-height:1.1;margin:0}
+h1{font-size:clamp(28px,6vw,44px)}
+h2{font-size:20px;margin-bottom:10px}
+.wrap{max-width:1100px;margin:0 auto;padding:0 16px}
+.sim{background:var(--acc);color:#fff;font-weight:600;text-align:center;padding:8px 12px;font-size:14px}
+header{background:var(--band);padding:20px 0 24px}
+.hero{display:grid;grid-template-columns:minmax(0,1fr);gap:18px}
+@media(min-width:820px){.hero{grid-template-columns:minmax(0,1fr) minmax(0,1.4fr)}}
+.big{font:700 clamp(40px,11vw,64px)/1 "Red Hat Display",system-ui,sans-serif;margin:10px 0 4px}
+.mute{color:var(--mute);font-size:14px}
+.up{color:var(--up)}.down{color:var(--down)}.warn{color:var(--warn)}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+button,select,input{font:inherit;font-size:16px;color:var(--ink)}
+button{background:var(--panel);border:1px solid var(--line);border-radius:10px;min-height:44px;padding:0 16px;cursor:pointer}
+button.pri{background:var(--acc);border-color:var(--acc);color:#fff;font-weight:600}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.src{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:13px;color:var(--mute);margin-top:10px}
+.dot{display:inline-block;width:9px;height:9px;border-radius:50%;background:#5a6a90;margin-right:5px}
+.dot.ok{background:var(--up)}.dot.bad{background:var(--down)}.dot.wait{background:var(--warn)}
+#chart{width:100%;height:220px;display:block;background:var(--bg);border-radius:12px}
+main section{padding:22px 0;border-bottom:1px solid var(--line)}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px}
+.stat{background:var(--band);border-radius:12px;padding:12px}
+.stat b{display:block;font:700 26px/1.1 "Red Hat Display",system-ui,sans-serif;margin-top:4px}
+.bars{display:grid;gap:10px}
+.bar{display:grid;grid-template-columns:8.5em minmax(0,1fr) 4.5em;gap:10px;align-items:center;font-size:14px}
+.track{height:14px;background:var(--band);border-radius:7px;overflow:hidden}
+.fill{height:100%;background:var(--down)}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th,td{text-align:left;padding:7px 8px;border-bottom:1px solid var(--line);white-space:nowrap}
+th{color:var(--mute);font-weight:600}
+td.wrapcell{white-space:normal;min-width:12em}
+form{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px}
+label{display:grid;gap:4px;font-size:14px;color:var(--mute)}
+input,select{background:var(--band);border:1px solid var(--line);border-radius:8px;min-height:44px;padding:0 10px}
+input[type=checkbox]{min-height:auto;width:22px;height:22px;accent-color:var(--acc)}
+label.chk{display:flex;align-items:center;gap:10px;color:var(--ink)}
+#feed{font-size:13px;color:var(--mute);max-height:260px;overflow:auto;margin:0;padding-left:18px}
+.dialog{position:fixed;inset:0;background:rgba(0,0,0,.6);display:none;align-items:center;justify-content:center;padding:16px;z-index:9}
+.dialog.on{display:flex}
+.dialog div{background:var(--band);border-radius:14px;padding:20px;max-width:420px}
+textarea{width:100%;min-height:120px;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:8px;font:13px/1.4 ui-monospace,monospace}
+details summary{cursor:pointer;min-height:44px;display:flex;align-items:center}
+footer{padding:24px 0 40px;font-size:13px;color:var(--mute)}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<div class="sim">Simulated only. Pretend money, no wallet, no real trades.</div>
+<header>
+ <div class="wrap hero">
+  <div>
+   <h1>Memecoin paper simulator</h1>
+   <div class="big" id="equity">$0</div>
+   <div id="pnl" class="mute">Pretend equity</div>
+   <div class="mute" id="cashline"></div>
+   <div class="row" style="margin-top:14px">
+    <button class="pri" id="runBtn">Start</button>
+    <button id="wakeBtn">Keep screen on</button>
+   </div>
+   <div class="src" id="sources"></div>
+   <div class="mute" id="runline" style="margin-top:6px"></div>
+  </div>
+  <div><svg id="chart" role="img" aria-label="Pretend equity over time"></svg><div class="mute" id="chartnote"></div></div>
+ </div>
+</header>
+<main class="wrap">
+ <section>
+  <h2>Results so far</h2>
+  <div class="stats" id="stats"></div>
+ </section>
+ <section>
+  <h2 id="rugTitle">How many new coins rugged</h2>
+  <p class="mute">A coin counts as rugged when its liquidity falls 80% or more below its peak, or its price falls 90% or more below its peak, while the simulator is watching it (up to the watch window in the rules).</p>
+  <div class="bars" id="rugbars"></div>
+ </section>
+ <section>
+  <h2>Open pretend positions</h2>
+  <div class="scroll"><table id="openT"></table></div>
+ </section>
+ <section>
+  <h2>Trade log</h2>
+  <div class="row" style="margin-bottom:10px"><button id="copyCsv">Copy trade log as CSV</button><span class="mute" id="copyMsg"></span></div>
+  <div class="scroll"><table id="tradeT"></table></div>
+ </section>
+ <section>
+  <h2>Coins the checks skipped, and how they ended</h2>
+  <p class="mute">Peak and last are multiples of the price when the coin was first checked. "Would have hit TP" means its price reached your take-profit level at some point while watched, so this list shows winners the checks cost you as well as rugs they avoided.</p>
+  <div class="scroll"><table id="skipT"></table></div>
+ </section>
+ <section>
+  <h2>Rules</h2>
+  <form id="rules"></form>
+  <div class="row" style="margin-top:14px"><button class="pri" id="saveRules">Save rules</button><button id="resetBtn">Reset simulator</button></div>
+  <p class="mute" id="rulesMsg"></p>
+ </section>
+ <section>
+  <h2>Activity</h2>
+  <ol id="feed" reversed></ol>
+ </section>
+ <section>
+  <details><summary>Back up or restore the log</summary>
+   <p class="mute">Your log lives in this browser only. Copy it here to keep a backup or move it to another device.</p>
+   <div class="row"><button id="copyJson">Copy backup</button><button id="loadJson">Restore from text below</button></div>
+   <textarea id="backup" aria-label="Backup text"></textarea>
+  </details>
+ </section>
+</main>
+<footer class="wrap">
+ Data: new pools and token checks from the GeckoTerminal public API, prices and liquidity from the DexScreener public API, risk flags from the RugCheck public API. No keys, no accounts. The simulator only runs while this page is open. Fills are modelled, not real: real snipers race bots and pay priority fees, so real results are usually worse than any simulation.
+</footer>
+<div class="dialog" id="dlg"><div><p id="dlgText"></p><div class="row"><button class="pri" id="dlgYes">Yes</button><button id="dlgNo">Cancel</button></div></div></div>
+
+<script id="engine">
+var SIM = (function(){
+'use strict';
+var KEY = 'memecoinPaperSim.v1';
+var DEFAULTS = {
+  startBal: 1000, entryUsd: 25, tpPct: 100, slPct: 40, maxHoldMin: 30, maxOpen: 5,
+  maxAgeMin: 15, minLiqUsd: 10000, maxTop10Pct: 35, needMintOff: true, needFreezeOff: true,
+  minLpLockPct: 50, skipDanger: true, slipPct: 3, botFeePct: 1, netFeeUsd: 0.40,
+  failPct: 20, pollSec: 15, watchMin: 60
+};
+var B58 = /^[1-9A-HJ-NP-Za-km-z]{32,44}$/;
+// Wrapped SOL, USDC and USDT: never the new coin in a pool.
+var BASE = ['So11111111111111111111111111111111111111112','EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v','Es9vMFrzaCERmJfrF4H2FYD4KCoNkY11McCe8BenwNYB'];
+
+function fresh(cfg){
+  cfg = Object.assign({}, DEFAULTS, cfg || {});
+  var now = Date.now();
+  return { v:1, cfg:cfg, cash:cfg.startBal, created:now, tokens:{}, positions:{}, trades:[], curve:[[now,cfg.startBal]],
+    ended:[], feed:[], n:{fails:0, fees:0, seen:0, missed:0} };
+}
+function load(store){
+  try { var s = JSON.parse(store.getItem(KEY)); if (s && s.v === 1) { s.cfg = Object.assign({}, DEFAULTS, s.cfg); return s; } } catch(e){}
+  return fresh();
+}
+function save(store, s){ try { store.setItem(KEY, JSON.stringify(s)); } catch(e){} }
+
+function note(s, msg, now){ s.feed.unshift([now||Date.now(), msg]); if (s.feed.length > 80) s.feed.length = 80; }
+
+// Price impact on a constant-product pool: roughly trade size over half the liquidity (one side of the pool).
+function impact(usd, liq){ if (!liq || liq <= 0) return 0.5; return Math.min(0.9, usd / (liq / 2)); }
+
+function markValue(cfg, p, t){
+  if (!t || !t.last) return 0;
+  var gross = p.qty * t.last;
+  var hit = cfg.slipPct/100 + impact(gross, t.liq);
+  var net = gross * Math.max(0, 1 - hit);
+  return Math.max(0, net - net*cfg.botFeePct/100 - cfg.netFeeUsd);
+}
+function equity(s){
+  var e = s.cash;
+  for (var a in s.positions) e += markValue(s.cfg, s.positions[a], s.tokens[a]);
+  return e;
+}
+
+// Add a newly seen token from a discovery source.
+function addToken(s, info, now){
+  if (!info || !B58.test(info.addr || '') || s.tokens[info.addr] || BASE.indexOf(info.addr) >= 0) return false;
+  if (s.ended.some(function(e){ return e.addr === info.addr; })) return false;
+  s.tokens[info.addr] = { addr:info.addr, sym:String(info.sym||'?').slice(0,16), name:String(info.name||'').slice(0,40),
+    src:info.src, created:info.created||null, seen:now, liq:info.liq||null, last:null, p0:null, peak:null, trough:null,
+    peakLiq:null, rugged:false, rugAt:null, state:'checking', reasons:[], chk:{gt:null, rc:null}, tpHit:false };
+  s.n.seen++;
+  return true;
+}
+
+// Apply a price/liquidity reading for a token.
+function price(s, addr, px, liq, created, now){
+  var t = s.tokens[addr]; if (!t || !(px > 0)) return;
+  if (created && !t.created) t.created = created;
+  t.last = px; if (liq != null) t.liq = liq;
+  if (t.p0 == null) t.p0 = px;
+  if (t.peak == null || px > t.peak) t.peak = px;
+  if (t.trough == null || px < t.trough) t.trough = px;
+  if (liq != null && (t.peakLiq == null || liq > t.peakLiq)) t.peakLiq = liq;
+  if (!t.rugged && ((t.peakLiq && liq != null && liq <= t.peakLiq*0.2) || (t.peak && px <= t.peak*0.1))) {
+    t.rugged = true; t.rugAt = now; note(s, t.sym + ' rugged (liquidity or price collapsed).', now);
+  }
+  if (t.p0 && px >= t.p0*(1 + s.cfg.tpPct/100)) t.tpHit = true;
+}
+
+// Reasons a token fails the rules. Unknown data for mint/freeze counts as a fail when the rule is on.
+// Cheap checks from price data alone, done before spending API calls on the rest.
+function preReasons(cfg, t, now){
+  var r = [], age = t.created ? (now - t.created)/60000 : null;
+  if (age != null && age > cfg.maxAgeMin) r.push('older than ' + cfg.maxAgeMin + ' min');
+  if (t.liq == null || t.liq < cfg.minLiqUsd) r.push('liquidity under $' + cfg.minLiqUsd.toLocaleString());
+  return r;
+}
+function checkReasons(cfg, t, now){
+  var r = preReasons(cfg, t, now), gt = t.chk.gt || {}, rc = t.chk.rc || {};
+  var mint = gt.mint != null ? gt.mint : rc.mint, frz = gt.freeze != null ? gt.freeze : rc.freeze;
+  if (cfg.needMintOff && mint !== false) r.push(mint === true ? 'mint authority on' : 'mint authority unknown');
+  if (cfg.needFreezeOff && frz !== false) r.push(frz === true ? 'freeze authority on' : 'freeze authority unknown');
+  if (gt.top10 != null && gt.top10 > cfg.maxTop10Pct) r.push('top 10 hold ' + gt.top10.toFixed(0) + '%');
+  if (rc.lp != null && rc.lp < cfg.minLpLockPct) r.push('liquidity ' + rc.lp.toFixed(0) + '% locked');
+  if (cfg.skipDanger && rc.danger && rc.danger.length) r.push('RugCheck danger: ' + rc.danger.slice(0,2).join(', '));
+  return r;
+}
+
+function tryBuy(s, t, now, rnd){
+  var cfg = s.cfg;
+  if (Object.keys(s.positions).length >= cfg.maxOpen) { t.state='missed'; t.reasons=['max open positions']; s.n.missed++; return; }
+  if (s.cash < cfg.entryUsd + cfg.netFeeUsd) { t.state='missed'; t.reasons=['not enough pretend cash']; s.n.missed++; return; }
+  if (rnd() < cfg.failPct/100) {
+    s.cash -= cfg.netFeeUsd; s.n.fees += cfg.netFeeUsd; s.n.fails++;
+    t.state='failed'; t.reasons=['buy did not fill'];
+    note(s, 'Buy of ' + t.sym + ' failed to fill (network fee lost).', now); return;
+  }
+  var fee = cfg.entryUsd*cfg.botFeePct/100 + cfg.netFeeUsd;
+  var hit = cfg.slipPct/100 + impact(cfg.entryUsd, t.liq);
+  var fillPx = t.last * (1 + hit);
+  var qty = (cfg.entryUsd - fee) / fillPx;
+  s.cash -= cfg.entryUsd; s.n.fees += fee;
+  s.positions[t.addr] = { addr:t.addr, sym:t.sym, at:now, qty:qty, cost:cfg.entryUsd, refPx:t.last, fillPx:fillPx, sellFails:0 };
+  t.state = 'bought';
+  note(s, 'Bought $' + cfg.entryUsd + ' of ' + t.sym + ' at ' + fmtPx(fillPx) + ' (' + (hit*100).toFixed(1) + '% above market).', now);
+}
+
+function trySell(s, p, t, why, now, rnd){
+  var cfg = s.cfg;
+  if (rnd() < cfg.failPct/100) {
+    s.cash -= cfg.netFeeUsd; s.n.fees += cfg.netFeeUsd; s.n.fails++; p.sellFails++;
+    note(s, 'Sell of ' + p.sym + ' (' + why + ') failed to fill, retrying next check.', now); return;
+  }
+  var gross = p.qty * t.last;
+  var hit = cfg.slipPct/100 + impact(gross, t.liq);
+  var net = gross * Math.max(0, 1 - hit);
+  var fee = Math.min(net, net*cfg.botFeePct/100 + cfg.netFeeUsd);
+  var proceeds = Math.max(0, net - fee);
+  s.cash += proceeds; s.n.fees += fee;
+  var pnl = proceeds - p.cost;
+  s.trades.unshift({ sym:p.sym, addr:p.addr, open:p.at, close:now, cost:p.cost, proceeds:proceeds, pnl:pnl,
+    why:why, entryPx:p.fillPx, exitPx:t.last*(1-hit), rugged:t.rugged, sellFails:p.sellFails });
+  delete s.positions[p.addr];
+  t.state = 'sold';
+  note(s, 'Sold ' + p.sym + ' (' + why + ') for ' + money(pnl, true) + '.', now);
+}
+
+// One engine step after fresh data has been applied.
+function step(s, now, rnd){
+  rnd = rnd || Math.random;
+  var cfg = s.cfg;
+  for (var a in s.tokens) {
+    var t = s.tokens[a];
+    if (t.state === 'checking') {
+      var waited = (now - t.seen)/1000;
+      var ready = t.last && (preReasons(cfg, t, now).length || (t.chk.gt && t.chk.rc) || waited > 120);
+      if (!t.last && waited > 180) { t.state='skipped'; t.reasons=['no price data']; continue; }
+      if (!ready) continue;
+      var r = checkReasons(cfg, t, now);
+      if (r.length) { t.state='skipped'; t.reasons=r; t.skipPx = t.last; note(s, 'Skipped ' + t.sym + ': ' + r.join('; ') + '.', now); }
+      else tryBuy(s, t, now, rnd);
+    }
+  }
+  for (var b in s.positions) {
+    var p = s.positions[b], tk = s.tokens[b];
+    if (!tk || !tk.last) continue;
+    var m = tk.last / p.refPx, held = (now - p.at)/60000, why = null;
+    if (tk.rugged) why = 'rug';
+    else if (m >= 1 + cfg.tpPct/100) why = 'take profit';
+    else if (m <= 1 - cfg.slPct/100) why = 'stop loss';
+    else if (held >= cfg.maxHoldMin) why = 'time limit';
+    if (why) trySell(s, p, tk, why, now, rnd);
+  }
+  // Retire tokens past the watch window that are not held.
+  for (var c in s.tokens) {
+    var u = s.tokens[c];
+    if (s.positions[c]) continue;
+    if ((now - u.seen)/60000 >= cfg.watchMin) {
+      s.ended.unshift({ addr:u.addr, sym:u.sym, state:u.state, reasons:u.reasons, rugged:u.rugged, tpHit:u.tpHit,
+        peak:u.p0 ? u.peak/u.p0 : null, lastM:u.p0 ? u.last/u.p0 : null, seen:u.seen });
+      if (s.ended.length > 600) s.ended.length = 600;
+      delete s.tokens[c];
+    }
+  }
+  var lastPt = s.curve[s.curve.length-1];
+  if (!lastPt || now - lastPt[0] >= 60000) {
+    s.curve.push([now, equity(s)]);
+    if (s.curve.length > 1500) s.curve = s.curve.filter(function(_, i){ return i % 2 === 0 || i === s.curve.length-1; });
+  }
+}
+
+function allTokens(s){
+  var live = Object.keys(s.tokens).map(function(a){ var t = s.tokens[a];
+    return { addr:t.addr, sym:t.sym, state:t.state, reasons:t.reasons, rugged:t.rugged, tpHit:t.tpHit,
+      peak:t.p0 ? t.peak/t.p0 : null, lastM:t.p0 ? t.last/t.p0 : null, seen:t.seen, live:true }; });
+  return live.concat(s.ended);
+}
+
+function stats(s){
+  var w = s.trades.filter(function(t){ return t.pnl > 0; }), l = s.trades.filter(function(t){ return t.pnl <= 0; });
+  var sum = function(a){ return a.reduce(function(x, t){ return x + t.pnl; }, 0); };
+  var all = allTokens(s).filter(function(t){ return t.state !== 'checking'; });
+  function grp(f){ var g = all.filter(f); return { n:g.length, rug:g.filter(function(t){ return t.rugged; }).length }; }
+  return {
+    equity:equity(s), trades:s.trades.length, wins:w.length, losses:l.length,
+    winRate: s.trades.length ? w.length/s.trades.length : null,
+    pnl: sum(s.trades), avgWin: w.length ? sum(w)/w.length : null, avgLoss: l.length ? sum(l)/l.length : null,
+    worst: s.trades.reduce(function(x, t){ return Math.min(x, t.pnl); }, 0),
+    fees: s.n.fees, fails: s.n.fails, seen: s.n.seen, missed: s.n.missed,
+    rugAll: grp(function(){ return true; }),
+    rugBought: grp(function(t){ return t.state === 'bought' || t.state === 'sold'; }),
+    rugSkipped: grp(function(t){ return t.state === 'skipped'; }),
+    rugPassedNotBought: grp(function(t){ return t.state === 'failed' || t.state === 'missed'; })
+  };
+}
+
+function fmtPx(x){ if (!(x > 0)) return '?'; if (x >= 1) return '$' + x.toFixed(4); var d = Math.max(2, -Math.floor(Math.log10(x)) + 3); return '$' + x.toFixed(Math.min(d, 14)); }
+function money(x, sign){ var v = Math.abs(x).toLocaleString('en-US', {minimumFractionDigits:2, maximumFractionDigits:2}); return (x < 0 ? '-$' : (sign && x > 0 ? '+$' : '$')) + v; }
+
+// Parsers for each public API. Each returns plain values only.
+function parseGtNewPools(j){
+  var out = [], inc = {};
+  ((j && j.included) || []).forEach(function(x){ inc[x.id] = x; });
+  ((j && j.data) || []).forEach(function(p){
+    var a = p.attributes || {}, rel = p.relationships || {};
+    var bid = rel.base_token && rel.base_token.data && rel.base_token.data.id;
+    var tok = inc[bid] && inc[bid].attributes || {};
+    var addr = tok.address || (bid ? String(bid).replace(/^solana_/, '') : null);
+    var quote = rel.quote_token && rel.quote_token.data && rel.quote_token.data.id || '';
+    var created = Date.parse(a.pool_created_at);
+    out.push({ addr:addr, sym:tok.symbol || (a.name||'').split('/')[0].trim(), name:tok.name || '', src:'GeckoTerminal',
+      created: isNaN(created) ? null : created, liq: a.reserve_in_usd != null ? Number(a.reserve_in_usd) : null,
+      quote: String(quote).replace(/^solana_/, '') });
+  });
+  return out;
+}
+function parseGtInfo(j){
+  var a = j && j.data && j.data.attributes; if (!a) return null;
+  function yn(v){ if (v == null) return null; v = String(v).toLowerCase(); if (v === 'no' || v === 'false' || v === 'none' || v === '') return false; return true; }
+  var d = a.holders && a.holders.distribution_percentage;
+  return { mint: yn(a.mint_authority), freeze: yn(a.freeze_authority), top10: d && d.top_10 != null ? Number(d.top_10) : null,
+    holders: a.holders && a.holders.count != null ? Number(a.holders.count) : null };
+}
+function parseRc(j){
+  if (!j || typeof j !== 'object') return null;
+  var risks = Array.isArray(j.risks) ? j.risks : [];
+  var names = risks.map(function(r){ return String(r.name || '').toLowerCase(); });
+  var danger = risks.filter(function(r){ return String(r.level).toLowerCase() === 'danger'; }).map(function(r){ return String(r.name || 'risk').slice(0, 40); });
+  var has = function(k){ return names.some(function(n){ return n.indexOf(k) >= 0; }); };
+  return { lp: typeof j.lpLockedPct === 'number' ? j.lpLockedPct : null, danger:danger,
+    mint: has('mint authority') ? true : (risks.length || j.score != null ? false : null),
+    freeze: has('freeze authority') ? true : (risks.length || j.score != null ? false : null),
+    score: typeof j.score_normalised === 'number' ? j.score_normalised : null };
+}
+// DexScreener returns an array of pairs; keep the most liquid pair per base token.
+function parseDs(arr){
+  var best = {};
+  (Array.isArray(arr) ? arr : (arr && arr.pairs) || []).forEach(function(p){
+    if (!p || p.chainId !== 'solana' || !p.baseToken) return;
+    var a = p.baseToken.address, liq = p.liquidity && p.liquidity.usd != null ? Number(p.liquidity.usd) : null, px = Number(p.priceUsd);
+    if (!(px > 0)) return;
+    if (!best[a] || (liq || 0) > (best[a].liq || 0)) best[a] = { px:px, liq:liq, created:p.pairCreatedAt || null, sym:p.baseToken.symbol };
+  });
+  return best;
+}
+
+return { KEY:KEY, DEFAULTS:DEFAULTS, B58:B58, fresh:fresh, load:load, save:save, note:note, addToken:addToken, price:price, step:step,
+  stats:stats, equity:equity, markValue:markValue, allTokens:allTokens, checkReasons:checkReasons, preReasons:preReasons, impact:impact,
+  parseGtNewPools:parseGtNewPools, parseGtInfo:parseGtInfo, parseRc:parseRc, parseDs:parseDs, fmtPx:fmtPx, money:money };
+})();
+if (typeof module !== 'undefined') module.exports = SIM;
+</script>
+
+<script id="ui">
+if (typeof document !== 'undefined') {
+'use strict';
+var store = (function(){ try { localStorage.setItem('_t','1'); localStorage.removeItem('_t'); return localStorage; } catch(e){ var m={}; return { getItem:function(k){ return m[k]||null; }, setItem:function(k,v){ m[k]=v; } }; } })();
+var S = SIM.load(store);
+var $ = function(i){ return document.getElementById(i); };
+var esc = function(v){ return String(v == null ? '' : v).replace(/[&<>"']/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); };
+var running = false, timer = null, lastDisc = 0, wake = null;
+var SRC = { gt:{name:'GeckoTerminal', st:'', at:0, err:''}, ds:{name:'DexScreener', st:'', at:0, err:''}, rc:{name:'RugCheck', st:'', at:0, err:''} };
+
+// One queue per host keeps us inside the free rate limits.
+var GAP = { gt:13000, ds:1100, rc:2500 }, nextAt = { gt:0, ds:0, rc:0 }, chain = { gt:Promise.resolve(), ds:Promise.resolve(), rc:Promise.resolve() };
+function get(host, url){
+  var p = chain[host].then(function(){
+    var wait = Math.max(0, nextAt[host] - Date.now());
+    return new Promise(function(r){ setTimeout(r, wait); });
+  }).then(function(){
+    nextAt[host] = Date.now() + GAP[host];
+    return fetch(url, { headers:{ accept:'application/json' } });
+  }).then(function(res){
+    if (res.status === 429) { nextAt[host] = Date.now() + GAP[host]*4; throw new Error('rate limited, slowing down'); }
+    if (!res.ok) throw new Error('HTTP ' + res.status);
+    SRC[host].st = 'ok'; SRC[host].at = Date.now(); SRC[host].err = '';
+    return res.json();
+  }).catch(function(e){
+    SRC[host].st = 'bad'; SRC[host].err = (e && e.message) || 'blocked or offline';
+    throw e;
+  });
+  chain[host] = p.catch(function(){});
+  return p;
+}
+
+function discover(){
+  var now = Date.now();
+  if (now - lastDisc < 60000) return Promise.resolve();
+  lastDisc = now;
+  return get('gt', 'https://api.geckoterminal.com/api/v2/networks/solana/new_pools?page=1&include=base_token,quote_token').then(function(j){
+    var added = 0;
+    SIM.parseGtNewPools(j).forEach(function(p){
+      var age = p.created ? (Date.now() - p.created)/60000 : 0;
+      if (age <= S.cfg.maxAgeMin && SIM.addToken(S, p, Date.now())) added++;
+    });
+    if (added) SIM.note(S, 'Found ' + added + ' new coin' + (added > 1 ? 's' : '') + ' on GeckoTerminal.');
+  }).catch(function(){
+    // Fallback: DexScreener latest token profiles (these are coins that paid for a listing, so often not the very newest).
+    return get('ds', 'https://api.dexscreener.com/token-profiles/latest/v1').then(function(arr){
+      (Array.isArray(arr) ? arr : []).filter(function(x){ return x && x.chainId === 'solana'; }).slice(0, 10).forEach(function(x){
+        SIM.addToken(S, { addr:x.tokenAddress, sym:'?', src:'DexScreener' }, Date.now());
+      });
+    }).catch(function(){});
+  });
+}
+
+// Safety checks run in the background, only for coins that already pass age and liquidity.
+// GeckoTerminal's free limit is about 5 calls a minute, so when many coins launch at once some get checked by RugCheck alone.
+function runChecks(){
+  var now = Date.now(), gtUsed = 0;
+  Object.keys(S.tokens).forEach(function(a){
+    var t = S.tokens[a];
+    if (t.state !== 'checking' || !t.last || SIM.preReasons(S.cfg, t, now).length) return;
+    if (!t.chk.rcAsked) { t.chk.rcAsked = 1;
+      get('rc', 'https://api.rugcheck.xyz/v1/tokens/' + a + '/report/summary').then(function(j){ t.chk.rc = SIM.parseRc(j) || {}; }).catch(function(){ t.chk.rc = {}; });
+    }
+    if (!t.chk.gtAsked && gtUsed < 1 && nextAt.gt - now < 20000) { t.chk.gtAsked = 1; gtUsed++;
+      get('gt', 'https://api.geckoterminal.com/api/v2/networks/solana/tokens/' + a + '/info').then(function(j){ t.chk.gt = SIM.parseGtInfo(j) || {}; }).catch(function(){ t.chk.gt = {}; });
+    }
+  });
+}
+
+function prices(){
+  var addrs = Object.keys(S.tokens).filter(function(a){ return SIM.B58.test(a); });
+  var jobs = [];
+  for (var i = 0; i < addrs.length; i += 30) {
+    (function(chunk){
+      jobs.push(get('ds', 'https://api.dexscreener.com/tokens/v1/solana/' + chunk.join(',')).then(function(arr){
+        var best = SIM.parseDs(arr), now = Date.now();
+        Object.keys(best).forEach(function(a){
+          var t = S.tokens[a]; if (!t) return;
+          if (t.sym === '?' && best[a].sym) t.sym = String(best[a].sym).slice(0, 16);
+          SIM.price(S, a, best[a].px, best[a].liq, best[a].created, now);
+        });
+      }).catch(function(){}));
+    })(addrs.slice(i, i + 30));
+  }
+  return Promise.all(jobs);
+}
+
+var busy = false;
+function tick(){
+  if (busy) return; busy = true;
+  discover(); runChecks();
+  prices().then(function(){
+    SIM.step(S, Date.now());
+    SIM.save(store, S); render();
+  }).catch(function(){}).then(function(){ busy = false; });
+}
+
+function setRun(on){
+  running = on;
+  clearInterval(timer);
+  if (on) { tick(); timer = setInterval(tick, Math.max(10, S.cfg.pollSec)*1000); }
+  $('runBtn').textContent = on ? 'Pause' : (S.trades.length || Object.keys(S.tokens).length ? 'Resume' : 'Start');
+  try { store.setItem('memecoinPaperSim.running', on ? '1' : '0'); } catch(e){}
+  render();
+}
+
+function drawChart(){
+  var svg = $('chart'), w = svg.clientWidth || 320, h = svg.clientHeight || 220, pad = 34;
+  var pts = S.curve.slice(); pts.push([Date.now(), SIM.equity(S)]);
+  svg.setAttribute('viewBox', '0 0 ' + w + ' ' + h);
+  if (pts.length < 2) { svg.innerHTML = ''; return; }
+  var t0 = pts[0][0], t1 = pts[pts.length-1][0] || t0+1;
+  var vs = pts.map(function(p){ return p[1]; }).concat([S.cfg.startBal]);
+  var lo = Math.min.apply(null, vs), hi = Math.max.apply(null, vs);
+  if (hi - lo < 1) { hi += 1; lo -= 1; }
+  var X = function(t){ return pad + (w - pad - 8) * (t - t0)/Math.max(1, t1 - t0); };
+  var Y = function(v){ return 10 + (h - 30) * (1 - (v - lo)/(hi - lo)); };
+  var d = pts.map(function(p, i){ return (i ? 'L' : 'M') + X(p[0]).toFixed(1) + ' ' + Y(p[1]).toFixed(1); }).join('');
+  var end = pts[pts.length-1][1], col = end >= S.cfg.startBal ? 'var(--up)' : 'var(--down)';
+  svg.innerHTML = '<line x1="' + pad + '" x2="' + (w-8) + '" y1="' + Y(S.cfg.startBal) + '" y2="' + Y(S.cfg.startBal) + '" stroke="#5a6a90" stroke-dasharray="4 4"/>' +
+    '<text x="4" y="' + (Y(hi)+4) + '" fill="#a9b6d6" font-size="11">' + esc(SIM.money(hi).replace('.00','')) + '</text>' +
+    '<text x="4" y="' + (Y(lo)) + '" fill="#a9b6d6" font-size="11">' + esc(SIM.money(lo).replace('.00','')) + '</text>' +
+    '<path d="' + d + '" fill="none" stroke="' + col + '" stroke-width="2.5"/>';
+  var hrs = ((t1 - t0)/3600000);
+  $('chartnote').textContent = 'Pretend equity over ' + (hrs < 1 ? Math.round(hrs*60) + ' min' : hrs.toFixed(1) + ' hours') + ' of watching. Dashed line is the starting balance.';
+}
+
+var FIELDS = [
+  ['startBal','Starting pretend balance ($)'],['entryUsd','Pretend buy size per coin ($)'],['tpPct','Take profit (% gain)'],
+  ['slPct','Stop loss (% drop)'],['maxHoldMin','Sell after this many minutes'],['maxOpen','Most open positions at once'],
+  ['maxAgeMin','Only coins younger than (min)'],['minLiqUsd','Minimum liquidity ($)'],['maxTop10Pct','Skip if top 10 wallets hold over (%)'],
+  ['minLpLockPct','Skip if liquidity locked under (%)'],['slipPct','Slippage per trade (%)'],['botFeePct','Bot fee per trade (%)'],
+  ['netFeeUsd','Network and priority fee per try ($)'],['failPct','Chance a buy or sell fails (%)'],['pollSec','Check prices every (seconds)'],
+  ['watchMin','Watch each coin for (min)']
+];
+var CHECKS = [['needMintOff','Skip if mint authority is on or unknown'],['needFreezeOff','Skip if freeze authority is on or unknown'],['skipDanger','Skip if RugCheck flags a danger risk']];
+function drawRules(){
+  $('rules').innerHTML = FIELDS.map(function(f){ return '<label for="r_' + f[0] + '">' + esc(f[1]) + '<input id="r_' + f[0] + '" type="number" inputmode="decimal" step="any" min="0" value="' + esc(S.cfg[f[0]]) + '"></label>'; }).join('') +
+    CHECKS.map(function(f){ return '<label class="chk" for="r_' + f[0] + '"><input id="r_' + f[0] + '" type="checkbox"' + (S.cfg[f[0]] ? ' checked' : '') + '>' + esc(f[1]) + '</label>'; }).join('');
+}
+function readRules(){
+  var c = Object.assign({}, S.cfg);
+  FIELDS.forEach(function(f){ var v = Number($('r_' + f[0]).value); if (isFinite(v) && v >= 0) c[f[0]] = v; });
+  CHECKS.forEach(function(f){ c[f[0]] = $('r_' + f[0]).checked; });
+  c.pollSec = Math.max(10, c.pollSec); c.slPct = Math.min(99, c.slPct);
+  return c;
+}
+
+function ago(t){ var m = Math.round((Date.now() - t)/60000); return m < 1 ? 'now' : m < 60 ? m + ' min ago' : Math.round(m/60) + ' h ago'; }
+function mult(x){ return x == null || !isFinite(x) ? '?' : x.toFixed(2) + '×'; }
+function pct(a, b){ return b ? Math.round(100*a/b) + '%' : '–'; }
+
+function render(){
+  var st = SIM.stats(S), eq = st.equity, ch = eq - S.cfg.startBal;
+  $('equity').textContent = SIM.money(eq);
+  $('pnl').innerHTML = '<span class="' + (ch >= 0 ? 'up' : 'down') + '">' + esc(SIM.money(ch, true)) + ' (' + esc((ch/S.cfg.startBal*100).toFixed(1)) + '%)</span> pretend equity since ' + esc(new Date(S.created).toLocaleString());
+  $('cashline').textContent = 'Pretend cash ' + SIM.money(S.cash) + ' · ' + Object.keys(S.positions).length + ' open · ' + st.seen + ' new coins seen';
+  $('sources').innerHTML = Object.keys(SRC).map(function(k){ var s = SRC[k];
+    return '<span><span class="dot ' + (s.st === 'ok' ? 'ok' : s.st === 'bad' ? 'bad' : 'wait') + '"></span>' + esc(s.name) + (s.st === 'bad' ? ': ' + esc(s.err) : s.at ? ' ok' : ' waiting') + '</span>'; }).join('');
+  $('runline').textContent = running ? 'Running. Keep this page open; it pauses when the page is closed or the phone sleeps.' : 'Paused.';
+  drawChart();
+
+  var cells = [
+    ['Closed trades', st.trades], ['Wins', st.wins], ['Losses', st.losses], ['Win rate', st.winRate == null ? '–' : Math.round(st.winRate*100) + '%'],
+    ['Realized P/L', SIM.money(st.pnl, true), st.pnl >= 0 ? 'up' : 'down'], ['Average win', st.avgWin == null ? '–' : SIM.money(st.avgWin, true), 'up'],
+    ['Average loss', st.avgLoss == null ? '–' : SIM.money(st.avgLoss, true), 'down'], ['Worst trade', SIM.money(st.worst, true), st.worst < 0 ? 'down' : ''],
+    ['Fees paid', SIM.money(st.fees)], ['Failed fills', st.fails], ['Skipped for cash or slots', st.missed]
+  ];
+  $('stats').innerHTML = cells.map(function(c){ return '<div class="stat"><span class="mute">' + esc(c[0]) + '</span><b class="' + (c[2]||'') + '">' + esc(c[1]) + '</b></div>'; }).join('');
+
+  var groups = [['All new coins', st.rugAll], ['Coins bought', st.rugBought], ['Coins skipped', st.rugSkipped], ['Passed, no fill', st.rugPassedNotBought]];
+  $('rugTitle').textContent = st.rugAll.n ? pct(st.rugAll.rug, st.rugAll.n) + ' of the new coins watched have rugged' : 'How many new coins rugged';
+  $('rugbars').innerHTML = groups.map(function(g){ var p = g[1].n ? 100*g[1].rug/g[1].n : 0;
+    return '<div class="bar"><span>' + esc(g[0]) + '</span><div class="track"><div class="fill" style="width:' + p.toFixed(1) + '%"></div></div><span>' + esc(g[1].rug + ' of ' + g[1].n) + '</span></div>'; }).join('');
+
+  var open = Object.keys(S.positions).map(function(a){ var p = S.positions[a], t = S.tokens[a], v = SIM.markValue(S.cfg, p, t);
+    return '<tr><td>' + esc(p.sym) + '</td><td>' + esc(ago(p.at)) + '</td><td>' + esc(SIM.money(p.cost)) + '</td><td>' + esc(SIM.money(v)) + '</td><td class="' + (v >= p.cost ? 'up' : 'down') + '">' + esc(SIM.money(v - p.cost, true)) + '</td></tr>'; });
+  $('openT').innerHTML = open.length ? '<tr><th>Coin</th><th>Bought</th><th>Cost</th><th>Worth if sold now</th><th>P/L</th></tr>' + open.join('') : '<tr><td class="mute">No open pretend positions.</td></tr>';
+
+  $('tradeT').innerHTML = S.trades.length ? '<tr><th>Coin</th><th>Closed</th><th>Why</th><th>Held</th><th>Cost</th><th>Got back</th><th>P/L</th></tr>' +
+    S.trades.slice(0, 200).map(function(t){ return '<tr><td>' + esc(t.sym) + '</td><td>' + esc(new Date(t.close).toLocaleString([], {month:'short', day:'numeric', hour:'numeric', minute:'2-digit'})) + '</td><td>' + esc(t.why + (t.sellFails ? ' (' + t.sellFails + ' failed sells)' : '')) + '</td><td>' + esc(Math.round((t.close - t.open)/60000) + ' min') + '</td><td>' + esc(SIM.money(t.cost)) + '</td><td>' + esc(SIM.money(t.proceeds)) + '</td><td class="' + (t.pnl > 0 ? 'up' : 'down') + '">' + esc(SIM.money(t.pnl, true)) + '</td></tr>'; }).join('')
+    : '<tr><td class="mute">No closed pretend trades yet.</td></tr>';
+
+  var sk = SIM.allTokens(S).filter(function(t){ return t.state === 'skipped'; }).slice(0, 150);
+  $('skipT').innerHTML = sk.length ? '<tr><th>Coin</th><th>Why skipped</th><th>Peak</th><th>Last</th><th>Rugged</th><th>Would have hit TP</th></tr>' +
+    sk.map(function(t){ return '<tr><td>' + esc(t.sym) + (t.live ? '' : ' <span class="mute">(done)</span>') + '</td><td class="wrapcell">' + esc((t.reasons||[]).join('; ')) + '</td><td>' + esc(mult(t.peak)) + '</td><td>' + esc(mult(t.lastM)) + '</td><td class="' + (t.rugged ? 'down' : '') + '">' + (t.rugged ? 'Yes' : 'No') + '</td><td class="' + (t.tpHit ? 'warn' : '') + '">' + (t.tpHit ? 'Yes' : 'No') + '</td></tr>'; }).join('')
+    : '<tr><td class="mute">Nothing skipped yet.</td></tr>';
+
+  $('feed').innerHTML = S.feed.slice(0, 60).map(function(f){ return '<li>' + esc(new Date(f[0]).toLocaleTimeString([], {hour:'numeric', minute:'2-digit'})) + ' · ' + esc(f[1]) + '</li>'; }).join('');
+}
+
+function ask(text, yes){
+  $('dlgText').textContent = text; $('dlg').classList.add('on');
+  $('dlgYes').onclick = function(){ $('dlg').classList.remove('on'); yes(); };
+  $('dlgNo').onclick = function(){ $('dlg').classList.remove('on'); };
+}
+function copy(text, msgEl){
+  var done = function(){ msgEl.textContent = 'Copied.'; setTimeout(function(){ msgEl.textContent = ''; }, 2500); };
+  try { navigator.clipboard.writeText(text).then(done, function(){ $('backup').value = text; msgEl.textContent = 'Copy was blocked, so the text is in the backup box below.'; }); }
+  catch(e){ $('backup').value = text; msgEl.textContent = 'Copy was blocked, so the text is in the backup box below.'; }
+}
+
+$('runBtn').addEventListener('click', function(){ setRun(!running); });
+$('wakeBtn').addEventListener('click', function(){
+  if (wake) { wake.release(); wake = null; $('wakeBtn').textContent = 'Keep screen on'; return; }
+  if (!navigator.wakeLock) { $('wakeBtn').textContent = 'Not supported here'; return; }
+  navigator.wakeLock.request('screen').then(function(w){ wake = w; $('wakeBtn').textContent = 'Screen stays on'; w.addEventListener('release', function(){ wake = null; $('wakeBtn').textContent = 'Keep screen on'; }); })
+    .catch(function(){ $('wakeBtn').textContent = 'Not allowed here'; });
+});
+$('saveRules').addEventListener('click', function(){
+  var c = readRules(), balChanged = c.startBal !== S.cfg.startBal;
+  if (balChanged && (S.trades.length || Object.keys(S.positions).length)) {
+    ask('A new starting balance resets the simulator and clears the log. Go ahead?', function(){ S = SIM.fresh(c); SIM.save(store, S); drawRules(); render(); $('rulesMsg').textContent = 'Rules saved and simulator reset.'; });
+    return;
+  }
+  if (balChanged) { S.cash = c.startBal; S.curve = [[Date.now(), c.startBal]]; }
+  S.cfg = c; SIM.save(store, S); render();
+  if (running) setRun(true);
+  $('rulesMsg').textContent = 'Rules saved. They apply to coins checked from now on.';
+});
+$('resetBtn').addEventListener('click', function(){
+  ask('Reset the simulator? This clears the pretend balance, trades and watched coins. Your rules stay.', function(){ S = SIM.fresh(S.cfg); SIM.save(store, S); render(); $('rulesMsg').textContent = 'Simulator reset.'; });
+});
+$('copyCsv').addEventListener('click', function(){
+  var rows = [['coin','opened','closed','why','cost_usd','got_back_usd','pnl_usd','entry_price','exit_price','rugged','failed_sells']].concat(S.trades.map(function(t){
+    return [t.sym, new Date(t.open).toISOString(), new Date(t.close).toISOString(), t.why, t.cost.toFixed(2), t.proceeds.toFixed(2), t.pnl.toFixed(2), t.entryPx, t.exitPx, t.rugged, t.sellFails]; }));
+  copy(rows.map(function(r){ return r.map(function(v){ v = String(v); return /[",\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; }).join(','); }).join('\n'), $('copyMsg'));
+});
+$('copyJson').addEventListener('click', function(){ copy(JSON.stringify(S), $('copyMsg')); });
+$('loadJson').addEventListener('click', function(){
+  try { var s = JSON.parse($('backup').value); if (!s || s.v !== 1 || !s.cfg) throw 0;
+    ask('Replace the current log with this backup?', function(){ s.cfg = Object.assign({}, SIM.DEFAULTS, s.cfg); S = s; SIM.save(store, S); drawRules(); render(); });
+  } catch(e){ $('rulesMsg').textContent = 'That backup text could not be read.'; }
+});
+document.addEventListener('visibilitychange', function(){ if (!document.hidden && running) tick(); });
+var ro = new ResizeObserver(drawChart); ro.observe($('chart'));
+
+drawRules(); render();
+var wasRunning = false; try { wasRunning = store.getItem('memecoinPaperSim.running') === '1'; } catch(e){}
+if (wasRunning) setRun(true); else $('runBtn').textContent = S.trades.length || Object.keys(S.tokens).length ? 'Resume' : 'Start';
+}
+</script>
+</body>
+</html>
